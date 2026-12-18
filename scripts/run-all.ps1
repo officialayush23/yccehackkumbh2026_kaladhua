@@ -62,7 +62,8 @@ try {
   } finally { Stop-Process -Id $eng.Id -ErrorAction SilentlyContinue }
 
   Step 6 "Write EVAL_REPORT.md (Sentinel-2 + latency + methane)"
-  & $py -m scripts.write_eval_report --latency "data\latency.md" --methane "data\methane_eval.json"; Check "report"
+  $cons = @(); if (Test-Path "data\methane_consensus.json") { $cons = @("--consensus", "data\methane_consensus.json") }
+  & $py -m scripts.write_eval_report --latency "data\latency.md" --methane "data\methane_eval.json" $cons; Check "report"
 
   Step 7 "Commit and push the report"
   Pop-Location; Push-Location $root

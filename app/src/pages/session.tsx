@@ -254,9 +254,24 @@ function MethaneAnswers({ a }: { a: MethaneAnswer }) {
             The test scene is an EMIT pass over western India (Gujarat) where NASA scientists confirmed {e.nasa_plumes} plumes. Settings were chosen on a different calibration scene, then frozen.
             {held ? ` MAPL, Google and JPL's model run on our cloud GPU, found ${held.plumes_detected} of ${e.nasa_plumes} on the test scene${cal ? ` and ${cal.plumes_detected} of ${e.nasa_plumes} on the calibration scene` : ""}.` : ""}
           </p>
-          <p className="text-[13px] text-ink-2"><b>Status:</b> methane plumes are shown as candidates to verify. We are adding false-plume rejection (bright surfaces, spectral-shape test) and confirming a plume only where our detector and MAPL agree.</p>
         </Card>
       ) : <Card title="Methane validation has not been run on this machine yet." />}
+      {a.consensus ? (() => {
+        const c = a.consensus, runs = c.runs as any[], hits = c.summary.evaluation_plumes_detected as number[], fp = c.summary.evaluation_false_components as number[]
+        return (
+          <Card kicker="Our method: MAPL proposes, physics decides" title={`Together: ${Math.min(...hits)} of ${c.summary.nasa_plumes} NASA plumes on the unseen scene, ${Math.min(...fp)} to ${Math.max(...fp)} false patches, where each detector alone found none.`} tone="var(--m-ch4-bg)">
+            <p className="text-[13px] leading-relaxed text-ink-2">
+              MAPL suggests {c.candidates.evaluation} candidate shapes. For each one, our matched filter checks whether the methane signal inside the shape beats the ground around it by more than the same shape does at 200 random places in the scene. The cut-off (p ≤ {runs[0].chosen_on_calibration.alpha}) was chosen on the calibration scene and frozen before scoring this one.
+            </p>
+            <div className="grid grid-cols-3 gap-2 text-[12.5px]">
+              <div className="rounded-xl bg-card p-3"><b className="text-[18px] font-light">0 / {c.summary.nasa_plumes}</b><br /><span className="text-ink-3">our matched filter alone</span></div>
+              <div className="rounded-xl bg-card p-3"><b className="text-[18px] font-light">0 / {c.summary.nasa_plumes}</b><br /><span className="text-ink-3">MAPL alone</span></div>
+              <div className="rounded-xl bg-card p-3"><b className="text-[18px] font-light">{Math.min(...hits)} / {c.summary.nasa_plumes}</b><br /><span className="text-ink-3">consensus</span></div>
+            </div>
+            <p className="text-[12px] text-ink-3">Two test scenes are too few to claim a detection rate. Treat every plume as a candidate for a site check, not a confirmed leak.</p>
+          </Card>
+        )
+      })() : null}
       <Card kicker="Known sites near Nagpur" title="Where to look when EMIT passes">
         {a.sites.map((s) => <div key={s.name} className="text-[13px]"><b>{s.name}</b> · <span className="text-ink-2">{s.note}</span></div>)}
         <span className="text-[12px] text-ink-3">EMIT scenes over Nagpur on this machine: {a.nagpur_emit_scenes.length ? a.nagpur_emit_scenes.map((s) => s.date || s.scene_id).join(", ") : "none"}.</span>

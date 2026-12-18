@@ -266,9 +266,10 @@ def methane() -> dict:
     d = settings.spectra_data_dir
     ev = json.loads((d / "methane_eval.json").read_text()) if (d / "methane_eval.json").exists() else None
     diag = json.loads((d / "mapl_diagnosis.json").read_text()) if (d / "mapl_diagnosis.json").exists() else None
+    cons = json.loads((d / "methane_consensus.json").read_text()) if (d / "methane_consensus.json").exists() else None
     emit = [m for m in cache.list() if m.instrument != "Sentinel-2"]
     return {
-        "sector": "methane", "evaluation": ev, "mapl": diag,
+        "sector": "methane", "evaluation": ev, "mapl": diag, "consensus": cons,
         "nagpur_emit_scenes": [{"scene_id": m.scene_id, "date": (m.acquired or "")[:10], "product": m.product} for m in emit],
         "sites": [
             {"name": "Bhandewadi dumpsite (NMC)", "kind": "landfill", "lon": 79.142, "lat": 21.140,

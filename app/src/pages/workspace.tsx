@@ -146,6 +146,7 @@ export function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onSc
         <span className="text-[13px] font-semibold" style={{ color: "var(--m-ch4)" }}>Methane vs NASA reviewed plumes</span>
         <span>SPECTRA matched filter: <b>{s.spectra_hit}/{s.nasa_plumes}</b> plumes, {s.spectra_false_patches} false patches, r = {s.pearson_r?.toFixed?.(2)}</span>
         {s.mapl_hit_eval != null ? <span>MAPL-EMIT: <b>{s.mapl_hit_eval}/{s.nasa_plumes}</b> held-out{s.mapl_hit_calibration != null ? ` · ${s.mapl_hit_calibration}/${s.nasa_plumes} calibration` : ""}</span> : null}
+        {s.consensus_hit_eval != null ? <span>Consensus (MAPL proposes, our physics confirms): <b>{s.consensus_hit_eval}/{s.nasa_plumes}</b> held-out, {s.consensus_false_patches} false patches</span> : null}
         <span className="text-ink-2">Treat methane output as candidates to verify, not detections.</span>
       </div>
     )

@@ -57,5 +57,10 @@ try {
     $mapl `
     --out "data\methane_eval.json"
   if ($LASTEXITCODE -ne 0) { throw "methane evaluation failed" }
+  # consensus: MAPL proposes candidate shapes, our matched filter confirms them (permutation test, threshold frozen on calibration)
+  if ((Test-Path "${mp}_candidates.parquet") -and (Test-Path "${mc}_candidates.parquet")) {
+    & $py -m scripts.eval_consensus --out "data\methane_consensus.json"
+    if ($LASTEXITCODE -ne 0) { throw "methane consensus failed" }
+  } else { Write-Host "   MAPL candidates missing: run scripts\mapl-run.ps1 first for the consensus step" -ForegroundColor Yellow }
 } finally { Pop-Location }
 Write-Host "Methane results in backend\data\methane_eval.json"

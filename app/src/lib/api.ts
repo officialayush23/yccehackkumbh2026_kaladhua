@@ -84,7 +84,7 @@ export type Lake = {
 }
 export type WaterAnswer = { date: string; lakes: Lake[]; method: string; limits: string }
 export type MethaneAnswer = {
-  evaluation: any; mapl: any; nagpur_emit_scenes: { scene_id: string; date: string; product: string }[]
+  evaluation: any; mapl: any; consensus?: any; nagpur_emit_scenes: { scene_id: string; date: string; product: string }[]
   sites: { name: string; kind: string; lon: number; lat: number; note: string }[]; what_it_can_say: string; what_it_cannot_say: string
 }
 export type ChatSummary = { id: string; title: string | null; context: Record<string, any>; updated_at: string; turns: number }

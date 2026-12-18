@@ -226,6 +226,11 @@ def _methane_card() -> dict:
         s["mapl_seconds"] = mp.get("inference_seconds")
     if isinstance(mc, dict):
         s["mapl_hit_calibration"] = mc.get("plumes_detected")
+    cp = settings.spectra_data_dir / "methane_consensus.json"
+    if cp.exists():
+        c = json.loads(cp.read_text())["summary"]
+        s["consensus_hit_eval"] = min(c["evaluation_plumes_detected"])
+        s["consensus_false_patches"] = f"{min(c['evaluation_false_components'])}-{max(c['evaluation_false_components'])}"
     return {"type": "methane", "available": True, "summary": s}
 
 

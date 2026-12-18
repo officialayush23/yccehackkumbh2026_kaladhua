@@ -17,6 +17,7 @@ def main():
     ap.add_argument("--out", default="../EVAL_REPORT.md")
     ap.add_argument("--latency", help="markdown table from scripts.bench_latency")
     ap.add_argument("--methane", help="json from evaluation.methane_vs_l2b")
+    ap.add_argument("--consensus", help="json from scripts.eval_consensus")
     a = ap.parse_args()
     r = evaluation.run("eval_results.json")
     w, g, lt = r.get("confounders_water"), r.get("confounders_agriculture"), r.get("lead_time")
@@ -124,6 +125,19 @@ SPECTRA flags zero cloud or shadow pixels on this date: the SCL quality mask rem
                 mc = m["mapl_emit_calibration_granule"]
                 mapl_section(mc, "Calibration granule (reported separately; SPECTRA's settings were chosen here)", len(mc["per_plume"]))
             md.append("Open question: MAPL's own vetting code treats this output as ppm·m (background threshold 30), yet inside NASA plumes it reads about 1–4 on these granules where NASA reads about 350–500 ppm·m. Until that is explained (input scaling, model version, or a different convention), MAPL results here are unverified and are not used to support or contradict SPECTRA.\n")
+    if getattr(a, "consensus", None):
+        cj = json.load(open(a.consensus))
+        md.append("\n### Consensus detector: MAPL proposes, SPECTRA's physics decides\n")
+        md.append(cj["method"] + " Only MAPL's candidate shapes are used, not its output values, so the open question about MAPL's scale does not affect this test.\n")
+        md.append("| run (random seed) | p threshold chosen on calibration | calibration plumes hit | calibration false patches | held-out plumes hit | held-out false patches | held-out plume F1 |\n|---|---|---|---|---|---|---|")
+        for r in cj["runs"]:
+            c, e = r["chosen_on_calibration"], r["evaluation"]
+            md.append(f"| {r['seed']} | {c['alpha']} | {c['plumes_detected']} / {c['nasa_plumes']} | {c['false_components']} | **{e['plumes_detected']} / {e['nasa_plumes']}** | {e['false_components']} | {e['object_f1']:.3f} |")
+        b = cj["summary"].get("baselines_on_evaluation") or {}
+        if b:
+            sm, ml = b.get("spectra_matched_filter_alone", {}), b.get("mapl_alone", {})
+            md.append(f"\nOn the same held-out scene, each detector alone: SPECTRA's matched filter {sm.get('plumes_detected')} / {cj['summary']['nasa_plumes']} with {sm.get('false_components')} false patches; MAPL {ml.get('plumes_detected')} / {cj['summary']['nasa_plumes']} with {ml.get('false_components')} false patches.\n")
+        md.append(f"Candidates proposed by MAPL: {cj['candidates']['calibration']} on the calibration scene, {cj['candidates']['evaluation']} on the held-out scene. Two scenes are too few to claim a rate; this is a first, honest result.\n")
     md.append("\n## Data provenance\n\n" + "\n".join(f"- `{s}`" for s in r["scenes"]) + "\n\nSources: Sentinel-2 L2A via Microsoft Planetary Computer STAC; ESA WorldCover 2021 v200; NASA EMIT via LP DAAC/earthaccess.\n")
     open(a.out, "w", encoding="utf-8").write("\n".join(md))
     print("wrote", a.out)
