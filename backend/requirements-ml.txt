@@ -1,0 +1,28 @@
+# Model scripts (backend/ml, scripts/ml_*.py). Separate venv, CPU only:
+#   C:\Users\offic\AppData\Local\Programs\Python\Python311\python.exe -m venv backend\.venv-ml
+#   backend\.venv-ml\Scripts\python.exe -m pip install -r backend\requirements-ml.txt
+#   git clone https://github.com/BrandonSmithJ/MDN backend\data\.cache\mdn_src\MDN   (tested at ae1626c)
+#   backend\.venv-ml\Scripts\python.exe -m pip install --no-deps backend\data\.cache\mdn_src\MDN
+# MDN is installed with --no-deps: its own pins (tensorflow 2.5, numpy 1.19, grpcio 1.34)
+# have no wheels for Python 3.11 on Windows. ml/mdn.py makes it run on TensorFlow 2.15.
+# On Windows the "tensorflow" 2.15 wheel is CPU-only (it pulls tensorflow-intel).
+numpy==1.26.4
+scipy==1.17.1
+scikit-learn==1.9.1
+numba==0.68.1
+prosail==2.0.5
+openpyxl==3.1.5
+tensorflow==2.15.1
+tensorflow-probability==0.23.0
+keras==2.15.0
+tqdm==4.70.2
+pandas==2.3.3
+matplotlib==3.9.4
+netCDF4==1.7.6
+seaborn==0.13.2
+statsmodels==0.15.0
+pydantic-settings==2.16.4
+pyproj==3.7.2
+pytest==9.2.0
+# only used to read the ESA SNAP ATBD PDF while writing docs/ML_RESULTS.md
+pypdf==7.4.1
