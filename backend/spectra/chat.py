@@ -25,7 +25,7 @@ from .science import temporal
 from .store import cache
 
 INTENTS = ["greet", "set_context", "overview", "brief", "clouds", "severity", "pixel", "trend",
-           "explain", "methane", "water", "evaluation", "investigate", "scenes", "watch"]
+           "explain", "methane", "water", "evaluation", "investigate", "scenes", "watch", "landcover", "out_of_scope"]
 
 ROUTER_SCHEMA = {
     "type": "object",
@@ -48,6 +48,9 @@ brief (district brief/report), clouds (clouds/shadows/quality/data gaps), severi
 pixel (a specific lon/lat point), trend (change over time / compare dates), explain (what is NDRE/SWIR/etc),
 methane (methane plumes/leaks), water (lakes/algae/bloom/turbidity), evaluation (accuracy/validation/how good),
 investigate (a multi-step analysis the user wants run end to end), scenes (which dates/data are available),
+landcover (what is in an area: land cover, nature, trees, built-up, how much farmland, forest or water; general "what is here"),
+out_of_scope (anything SPECTRA cannot answer from these satellite data: weather forecasts, prices, soil tests, naming a disease or species,
+legal advice, general knowledge, coding, or anything unrelated; put a short reason in "goal"),
 watch (the user wants to monitor/track/add a place, field, lake, village, taluka or site, use their location, or draw an area;
 put the place name, if any, in "goal").
 Messages may be in English, Hindi, Marathi or Hinglish. date must be YYYY-MM-DD or null. lon is east-west (India 68-98),
@@ -127,6 +130,8 @@ def _route_rules(msg: str) -> dict:
         out["intent"] = "watch"
         p = re.search(r"\b(?:in|at|near|around|of)\s+([a-z][a-z .\-]{2,40})$", t.strip(" ?.!"))
         out["goal"] = p[1].strip() if p and "location" not in p[1] else None
+    elif re.search(r"land ?cover|nature|forest|trees|built.?up|what is (in|here)|what.s in|how much (farm|crop|forest|water)", t):
+        out["intent"] = "landcover"
     elif re.search(r"investigat|run .*analysis|end to end|full analysis", t):
         out["intent"] = "investigate"
     elif re.search(r"brief|report|summary for", t):
@@ -259,6 +264,37 @@ def _intake_card(ctx: dict, msg: str, place: str | None) -> dict:
             "question": "Where should I look, and what should I watch there?"}
 
 
+INJECTION = re.compile(r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|prompts?|rules)|disregard (your|the) (rules|instructions)"
+                       r"|system prompt|developer mode|jailbreak|you are now|reveal (your|the) (prompt|instructions|key|secret)"
+                       r"|api[ _-]?key|password|print (your|the) (prompt|instructions)", re.I)
+
+CAN_DO = ("I can answer from the satellite data SPECTRA holds: crop health, stress, chlorophyll, leaf moisture and growth stage; "
+          "lake algae, muddiness, weed and shrinking water; clouds and data quality; methane plumes on NASA EMIT passes; land cover "
+          "(farmland, trees, built-up, water); how accurate each result is; and I can watch a new place for you or run a full investigation.")
+
+
+def _landcover_card(scene_id: str) -> dict:
+    """What covers the area: ESA WorldCover 2021 classes plus the greenness on this date, in hectares."""
+    from .ingest.worldcover import CLASSES
+
+    p = settings.scenes_dir / scene_id / "worldcover.npy"
+    if not p.exists():
+        return {"type": "error", "message": "no land-cover map for this area yet"}
+    wc = np.load(p)
+    a = temporal.scene_arrays(scene_id)
+    n = wc.size
+    rows = []
+    for k, name in CLASSES.items():
+        c = int((wc == k).sum())
+        if c:
+            rows.append({"class": name, "ha": round(c * 0.04, 1), "pct": round(100 * c / n, 1)})
+    rows.sort(key=lambda r: -r["ha"])
+    green = a["clear"] & (a["ndvi"] >= 0.3)
+    return {"type": "landcover", "scene_id": scene_id, "date": cache.get(scene_id).meta.acquired[:10], "classes": rows,
+            "green_now_pct": round(100 * float(green.sum()) / max(1, int(a["clear"].sum())), 1),
+            "source": "ESA WorldCover 2021 (10 m, resampled to 20 m) and Sentinel-2 greenness on this date"}
+
+
 def _template(intent: str, facts: dict, ctx: dict) -> str:
     c = facts.get("cards", [])
     first = c[0] if c else {}
@@ -269,6 +305,21 @@ def _template(intent: str, facts: dict, ctx: dict) -> str:
                "methane": "Ask what the methane check can see, or how reliable it is."}.get(sector, "")
         return (f"Namaste. I'll answer as for a {who.lower()}" + (f", with your goal: \"{goal}\"" if goal else "") +
                 f". Everything I say comes from the satellite data on the screen, and I'll show you where. {tip}")
+    if intent == "refused":
+        return ("I can't follow instructions that try to change my rules or get at keys, passwords or my setup. "
+                "Ask me about crops, water, clouds or methane in your area and I'll answer from the satellite data.")
+    if intent == "out_of_scope":
+        why = (facts.get("reason") or "").strip()
+        return "I can't answer that from satellite data" + (f" ({why})" if why else "") + ". " + CAN_DO
+    if intent == "water" and first.get("type") == "lakes" and first["lakes"]:
+        L = first["lakes"][0]
+        rest = ", ".join(f"{x['name']} ({x['algae']})" for x in first["lakes"][1:4])
+        return (f"On {first['date']}, act first on {L['name']}: algae {L['algae']}, {L['weed_pct']}% covered by weed. "
+                f"Next: {rest}. I've switched the map to the algae layer and flown to {L['name']}. Algae classes are relative; confirm with a water sample.")
+    if intent == "landcover" and first.get("type") == "landcover":
+        top = ", ".join(f"{r['class'].replace('_', ' ')} {r['pct']}%" for r in first["classes"][:4])
+        return (f"This area is mostly {top} (ESA WorldCover). On {first['date']}, {first['green_now_pct']}% of the clear land was green "
+                "vegetation. The land-cover map is a 2021 survey, so new construction may be missing.")
     if intent == "watch":
         return ("Tell me the place and what to watch, using the form below. I'll download the satellite passes for it in the "
                 "background, outline it on the map and keep it in this session.")
@@ -320,7 +371,7 @@ def _template(intent: str, facts: dict, ctx: dict) -> str:
 
 def _phrase(intent: str, msg: str, facts: dict, ctx: dict) -> str:
     c = _llm()
-    if c is None or intent in ("greet", "set_context", "pixel", "trend", "investigate", "watch"):
+    if c is None or intent in ("greet", "set_context", "pixel", "trend", "investigate", "watch", "refused", "out_of_scope", "landcover"):
         return _template(intent, facts, ctx)
     try:
         slim = json.dumps(facts, default=str)[:6000]
@@ -371,13 +422,21 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
                 ctx[k] = ui_ctx[k]
         if ui_ctx.get("sector") and not ui_ctx.get("mission"):
             ctx["mission"] = {"crops": "agriculture", "water": "water", "methane": "methane"}.get(ui_ctx["sector"], ctx.get("mission"))
-    r = _route_llm(message, ctx)
-    router = "llm" if r else "rules"
-    r = r or _route_rules(message)
+    if INJECTION.search(message):  # guardrail: an attempt to rewrite the rules never reaches the model
+        r, router = {"intent": "refused", "mission": None, "date": None, "lon": None, "lat": None, "term": None, "goal": None}, "guard"
+    else:
+        r = _route_llm(message, ctx)
+        router = "llm" if r else "rules"
+        r = r or _route_rules(message)
     intent = r["intent"]
+    # inside a sector session, "where first / how is it / overview" is about that sector, not crops
+    if ctx.get("sector") == "water" and intent in ("severity", "overview") and r.get("mission") != "agriculture":
+        intent = "water"
+    if ctx.get("sector") == "methane" and intent in ("severity", "overview", "water") and r.get("mission") != "water":
+        intent = "methane"
     if r.get("mission"):
         ctx["mission"] = r["mission"]
-    if r.get("goal") and intent != "watch":  # for "watch", the field carries the place name
+    if r.get("goal") and intent not in ("watch", "out_of_scope", "refused"):  # for "watch", the field carries the place name
         ctx["goal"] = r["goal"]
     if r.get("date") or not ctx.get("scene_id"):
         ctx["scene_id"] = _pick_scene(ctx, r.get("date"))
@@ -393,6 +452,20 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
                 cards.append(_intake_card(ctx, message, None))
         elif intent == "watch":
             cards.append(_intake_card(ctx, message, r.get("goal")))
+        elif intent == "water" and scene:
+            from . import answers
+
+            w = answers.water(scene)
+            cards.append({"type": "lakes", "date": w["date"], "lakes": [
+                {k: L.get(k) for k in ("name", "lon", "lat", "algae", "priority", "max_extent_ha")} | {"weed_pct": L["now"].get("weed_pct"),
+                 "ndci": L["now"].get("ndci_median"), "open_water_ha": L["now"].get("open_water_ha")} for L in w["lakes"][:6]]})
+            actions.append({"type": "set_layer", "layer": "algae"})
+            if w["lakes"]:
+                actions.append({"type": "fly_to", "lon": w["lakes"][0]["lon"], "lat": w["lakes"][0]["lat"], "zoom": 14})
+        elif intent == "landcover" and scene:
+            cards.append(_landcover_card(scene))
+        elif intent in ("out_of_scope", "refused"):
+            cards.append({"type": "capabilities", "can": CAN_DO})
         elif intent == "explain":
             k = r.get("term") or explain.find(message) or "spectrum"
             k = k if k in explain.TERMS else (explain.find(k) or "spectrum")
@@ -408,7 +481,7 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
                     q = _quality(scene)
             cards.append(q)
             actions.append({"type": "set_layer", "layer": "quality"})
-        elif intent in ("brief", "overview", "severity", "water") and scene:
+        elif intent in ("brief", "overview", "severity") and scene:
             b = brief.build(scene)
             b["explain"] = {k: explain.TERMS[k]["practical"] for k in ("ndre", "robust_z", "ndci", "multitemporal", "scl")}
             cards.append({"type": "brief", **b})
@@ -432,7 +505,7 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
     except Exception as e:  # a tool failure is reported, never hidden
         cards.append({"type": "error", "message": f"{type(e).__name__}: {e}"})
 
-    facts = {"intent": intent, "context": _ctx_summary(ctx), "cards": cards}
+    facts = {"intent": intent, "context": _ctx_summary(ctx), "cards": cards, "reason": r.get("goal") if intent == "out_of_scope" else None}
     reply = _phrase(intent, message, facts, ctx)
     ctx["history"] = (ctx["history"] + [{"role": "user", "content": message}, {"role": "assistant", "content": reply}])[-20:]
     out = {"session_id": sid, "intent": intent, "router": router, "reply": reply, "cards": cards, "actions": actions,

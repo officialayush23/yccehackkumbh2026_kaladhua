@@ -286,6 +286,7 @@ export function ExplorePage() {
             <div className="flex h-[300px] items-center justify-center rounded-2xl bg-(--soft) text-[13px] text-ink-3">Click inside the blue dashed box on the map: a field, a lake, a roof or a cloud. You will see how that spot reflects light, band by band, and what it means.</div>
           ) : (
             <>
+              <GroundVerdict px={px} />
               <SpectrumChart wavelengths={px.wavelengths} traces={traces} units={px.units} sparse={sparse} />
               <ReadCurve px={px} />
               {cls && px.classification ? (
@@ -338,6 +339,56 @@ export function ExplorePage() {
           )}
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+/** The practical reading of one pixel: is the crop healthy, is the water clean, or why the spot is not scored. */
+export function GroundVerdict({ px }: { px: PixelResponse }) {
+  const c = px.classification?.class ?? "other"
+  const ag = px.agriculture ?? {}, w = px.water ?? {}
+  const n = (k: string, o: Record<string, any>) => (typeof o[k] === "number" ? (o[k] as number) : undefined)
+  let tone = "var(--soft)", head = "", lines: string[] = []
+  if (c === "vegetation") {
+    const ndre = n("ndre", ag), ndmi = n("ndmi", ag), ndvi = n("ndvi", ag)
+    const chl = ndre == null ? undefined : ndre < 0.15 ? "low" : ndre < 0.3 ? "normal" : "high"
+    const wet = ndmi == null ? undefined : ndmi < -0.1 ? "dry" : ndmi < 0.1 ? "moderate" : "well watered"
+    head = chl === "low" ? "Plants here look stressed: chlorophyll is low." : "Plants here look healthy."
+    tone = chl === "low" ? "#FFF3E0" : "#E8F5E9"
+    lines = [
+      `Chlorophyll (red-edge NDRE ${ndre?.toFixed(2) ?? "–"}): ${chl ?? "unknown"}. Low chlorophyll with normal water points to nutrients, pests or disease; walk the field to check.`,
+      `Leaf and soil water (NDMI ${ndmi?.toFixed(2) ?? "–"}): ${wet ?? "unknown"}.`,
+      `Greenness (NDVI ${ndvi?.toFixed(2) ?? "–"}): ${ndvi == null ? "unknown" : ndvi < 0.4 ? "thin or young crop" : ndvi < 0.6 ? "growing crop" : "dense crop or trees"}.`,
+      "Compare with other dates in the Temporal change panel: a field is judged against its own history, not one snapshot.",
+    ]
+  } else if (c === "water") {
+    const ndci = n("ndci", w), ndti = n("ndti", w)
+    const algae = String(w.bloom_class ?? (ndci == null ? "unknown" : ndci < 0 ? "low" : ndci < 0.1 ? "moderate" : ndci < 0.2 ? "high" : "bloom-risk"))
+    const mud = ndti == null ? "unknown" : ndti < 0 ? "clear" : ndti < 0.1 ? "slightly muddy" : "muddy"
+    head = algae === "bloom-risk" || algae === "high" ? `Water here shows ${algae} algae: possible contamination.` : `Water here looks ${mud === "clear" ? "clean" : mud}.`
+    tone = algae === "bloom-risk" ? "#FFEBEE" : algae === "high" ? "#FFF3E0" : "#E3F2FD"
+    lines = [
+      `Algae (NDCI ${ndci?.toFixed(2) ?? "–"}): ${algae}. High algae often follows sewage or fertiliser run-off; a lab sample confirms species and toxins.`,
+      `Muddiness (NDTI ${ndti?.toFixed(2) ?? "–"}): ${mud}. Muddy water can mean run-off, dredging or an inflow nearby.`,
+    ]
+  } else if (["cloud", "cirrus", "shadow"].includes(c)) {
+    head = "Not scored: a cloud or its shadow hides the ground on this date."
+    lines = ["Pick another date in the passes bar to see the ground here."]
+  } else if (c === "bright_builtup") {
+    head = "A roof or road, not a crop: no health score."
+    lines = ["Naive rules call bright roofs 'stressed vegetation'; SPECTRA drops them."]
+  } else if (c === "bare_soil") {
+    head = "Bare soil or a harvested field: no crop to score on this date."
+    lines = ["If you expect a crop here, check an earlier date: it may have been harvested."]
+  } else {
+    head = "Mixed or unclear surface: SPECTRA does not score it."
+    lines = ["One 20 m pixel can hold trees, roofs and soil together. Click the middle of a field or a lake."]
+  }
+  return (
+    <div className="flex flex-col gap-1.5 rounded-2xl p-4" style={{ background: tone }}>
+      <span className="text-[11.5px] font-medium text-ink-3 uppercase">What this spot means on the ground</span>
+      <b className="text-[15px] font-semibold">{head}</b>
+      <ul className="list-disc pl-5 text-[13px] text-ink-2">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
     </div>
   )
 }

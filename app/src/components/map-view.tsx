@@ -22,6 +22,8 @@ type Props = {
   /** drag a box on the map instead of panning; returns [west, south, east, north] */
   drawing?: boolean
   onDrawn?: (bbox: [number, number, number, number]) => void
+  /** georeferenced PNG overlays (e.g. methane plumes), [west, south, east, north] */
+  images?: { id: string; url: string; bounds: number[]; opacity?: number }[]
   /** a proposed area, drawn in yellow until it is confirmed */
   proposal?: number[]
   /** fly in on click (to at least this zoom). 0 turns it off */
@@ -45,7 +47,7 @@ const BASE: maplibregl.StyleSpecification = {
 const box = (b: number[]) => ({ type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] })
 
 export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, className, opacity = 1, overlay, overlayOpacity = 0.75,
-  areas, activeArea, onAreaClick, drawing, onDrawn, proposal, clickZoom = 14, start = "district" }: Props) {
+  areas, activeArea, onAreaClick, drawing, onDrawn, proposal, images, clickZoom = 14, start = "district" }: Props) {
   const el = React.useRef<HTMLDivElement>(null)
   const map = React.useRef<maplibregl.Map | undefined>(undefined)
   const pin = React.useRef<maplibregl.Marker | undefined>(undefined)
@@ -157,6 +159,21 @@ export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, classN
       } else if (!drawing) src.setData({ type: "FeatureCollection", features: [] })
     })
   }, [proposal?.join(",")])
+
+  React.useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const apply = () => {
+      for (const l of m.getStyle().layers.filter((x) => x.id.startsWith("img-"))) m.removeLayer(l.id)
+      for (const s of Object.keys(m.getStyle().sources).filter((x) => x.startsWith("img-"))) m.removeSource(s)
+      for (const im of images ?? []) {
+        const [w, s, e, n] = im.bounds
+        m.addSource(`img-${im.id}`, { type: "image", url: im.url, coordinates: [[w, n], [e, n], [e, s], [w, s]] })
+        m.addLayer({ id: `img-${im.id}`, type: "raster", source: `img-${im.id}`, paint: { "raster-opacity": im.opacity ?? 1, "raster-resampling": "nearest" } }, below(m))
+      }
+    }
+    onReady(apply)
+  }, [JSON.stringify(images)])
 
   // keep two maps in lock-step for the side-by-side RGB vs spectral view
   React.useEffect(() => {

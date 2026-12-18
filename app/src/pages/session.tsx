@@ -6,6 +6,8 @@ import { toast } from "sonner"
 
 import { FloatingAnalyst } from "@/components/analyst"
 import { AreaPicker, MONITOR, type Method } from "@/components/area-picker"
+import { LayerPanel } from "@/components/layer-panel"
+import { MethanePlumes, plumeImages, type PlumeScene } from "@/components/methane-plumes"
 import { MapView } from "@/components/map-view"
 import { Button } from "@/components/ui/button"
 import { api, type Area, type Brief, type ChatAction, type ChatResponse, type CropsAnswer, type CropsField, type Investigation, type Lake, type MethaneAnswer, type PixelResponse, type SeriesResponse, type WaterAnswer } from "@/lib/api"
@@ -251,7 +253,7 @@ function MethaneAnswers({ a }: { a: MethaneAnswer }) {
         <p className="text-[13px] text-ink-3">It cannot say: {a.what_it_cannot_say}</p>
       </Card>
       {e ? (
-        <Card kicker="Tested against NASA's own plume catalogue" title={`Our detector: ${e.nasa_plumes_detected} of ${e.nasa_plumes} NASA plumes on the unseen test scene, ${e.spectra_components_outside_nasa_plumes} false patches.`} tone="var(--m-ch4-bg)">
+        <Card kicker="Earlier physics detector · Gujarat test scene" title={`Matched filter alone: ${e.nasa_plumes_detected} of ${e.nasa_plumes} NASA plumes on the unseen test scene, ${e.spectra_components_outside_nasa_plumes} false patches.`} tone="var(--m-ch4-bg)">
           <p className="text-[13px] leading-relaxed text-ink-2">
             The test scene is an EMIT pass over western India (Gujarat) where NASA scientists confirmed {e.nasa_plumes} plumes. Settings were chosen on a different calibration scene, then frozen.
             {held ? ` MAPL, Google and JPL's model run on our cloud GPU, found ${held.plumes_detected} of ${e.nasa_plumes} on the test scene${cal ? ` and ${cal.plumes_detected} of ${e.nasa_plumes} on the calibration scene` : ""}.` : ""}
@@ -315,7 +317,7 @@ function TaskTray({ sessionId, bump }: { sessionId: string; bump: number }) {
 
 export function SessionPage() {
   const { id = "" } = useParams()
-  const { scenes } = useScenes()
+  const { scenes, refresh: refreshScenes } = useScenes()
   const [row, setRow] = React.useState<SessionRow>()
   const [err, setErr] = React.useState<string>()
   const [sceneId, setSceneId] = React.useState<string>()
@@ -340,10 +342,15 @@ export function SessionPage() {
   const [proposal, setProposal] = React.useState<number[]>()
   const [drawing, setDrawing] = React.useState(false)
   const [watch, setWatch] = React.useState<WatchItem[]>([])
+  const [plume, setPlume] = React.useState<PlumeScene>()
 
   // analysis areas on disk; poll while one is downloading
   const loadAreas = React.useCallback(() => api.areas().then(setAreas).catch(() => {}), [])
-  React.useEffect(() => { loadAreas() }, [loadAreas])
+  React.useEffect(() => { loadAreas() }, [loadAreas, scenes.length])
+  React.useEffect(() => {
+    const known = new Set(scenes.map((s) => s.scene_id))
+    if (areas.some((a) => a.scene_ids.some((id) => !known.has(id)))) refreshScenes()
+  }, [areas, scenes.length])
   const downloading = areas.some((a) => a.pending && ["queued", "running"].includes(a.status ?? ""))
   React.useEffect(() => { if (!downloading) return; const t = setInterval(loadAreas, 5000); return () => clearInterval(t) }, [downloading, loadAreas])
 
@@ -391,7 +398,7 @@ export function SessionPage() {
   // open on the whole district, then glide to this session's field, lake or area
   const framed = React.useRef<string | undefined>(undefined)
   React.useEffect(() => {
-    if (!row || !area || framed.current === row.id) return
+    if (!row || !area || framed.current === row.id || row.sector === "methane") return  // methane frames the plume scene instead
     framed.current = row.id
     const st = row.state ?? {}
     const lk = st.lake && water?.lakes.find((l) => l.name === st.lake)
@@ -424,7 +431,7 @@ export function SessionPage() {
       toast("SPECTRA has no analysis for this spot yet.", { action: { label: "Watch this place", onClick: () => { setPicker({ method: "click" }); setProposal(squareAround(lon, lat, 6)) } } })
       return
     }
-    if (p?.pointScale && sector === "crops") { setPoint([lon, lat]); return }
+    if (p?.pointScale && sector === "crops") { setPoint([lon, lat]); inspect(lon, lat); return }
     if (p?.pointScale && sector === "water" && water) {
       const near = [...water.lakes].sort((a, b) => Math.hypot(a.lon - lon, a.lat - lat) - Math.hypot(b.lon - lon, b.lat - lat))[0]
       if (near && Math.hypot(near.lon - lon, near.lat - lat) < 0.02) { setLake(near.name); return }
@@ -506,9 +513,11 @@ export function SessionPage() {
               <span className="text-[13.5px] text-ink-2">Zoom in and click the middle of your field. SPECTRA reads the 140 m around your pin on every date and remembers it for this session.</span>
             </Card>
           ) : null}
+          {sector !== "methane" ? <LayerPanel sceneId={scene?.scene_id} layer={layer} onFly={(lo, la) => fly(lo, la, 14)} onScene={(sid) => setSceneId(sid)} /> : null}
           {sector === "crops" && crops?.field ? <FieldAnswer f={crops.field} /> : null}
           {sector === "crops" && crops ? <CropsAnswers a={crops} p={p} onFly={fly} /> : null}
           {sector === "water" && water ? <WaterAnswers a={water} p={p} lake={lake} setLake={setLake} onFly={fly} /> : null}
+          {sector === "methane" ? <MethanePlumes sel={plume} onSelect={(s) => { setPlume(s); setTimeout(() => mapRef.current?.flyTo({ center: s.center as [number, number], zoom: s.nasa_plumes || s.false_alarms ? 13 : 11, duration: 1400 }), 200) }} /> : null}
           {sector === "methane" && methane ? <MethaneAnswers a={methane} /> : null}
           {sector && sector !== "methane" ? <Trust sector={sector} /> : null}
           {p.depth === "full" ? (
@@ -535,13 +544,13 @@ export function SessionPage() {
           <div className="relative min-h-0 flex-1">
             <MapView scene={scene} layer={baseLayer} overlay={overlay} overlayOpacity={0.8} onPick={onMapClick} marker={point ?? px?.pixel_center} mapRef={mapRef}
               areas={myAreas} activeArea={area?.id} onAreaClick={(a) => { if (!a.pending && a.id !== area?.id) { setAreaId(a.id); setSceneId(undefined) } }}
-              drawing={drawing} onDrawn={(b) => { setProposal(b.map((v) => +v.toFixed(4))); setDrawing(false) }} proposal={proposal} clickZoom={picker ? 0 : 14} />
+              images={sector === "methane" ? plumeImages(plume) : undefined} drawing={drawing} onDrawn={(b) => { setProposal(b.map((v) => +v.toFixed(4))); setDrawing(false) }} proposal={proposal} clickZoom={picker ? 0 : 14} />
             <div className="pointer-events-none absolute bottom-3 left-3 max-w-[440px] rounded-2xl bg-card/95 px-4 py-2.5 text-[12.5px] shadow">
               <b>{lyr?.label ?? "True colour"}</b>{scene ? ` · ${fmtDate(scene.acquired)}` : ""}<br /><span className="text-ink-2">{lyr?.meaning ?? "What a camera sees."}</span>
               <br /><span className="text-ink-3">{p.pointScale ? `Click your ${sector === "crops" ? "field" : "lake"} to set it; ` : ""}inside the blue dashed box is the satellite photo.</span>
             </div>
           </div>
-          {pool.length > 1 ? (
+          {pool.length >= 1 ? (
             <div className="flex items-center gap-1 overflow-x-auto rounded-full bg-card p-1">
               <span className="shrink-0 px-2.5 text-[11px] text-ink-3">Satellite passes</span>
               {pool.map((s) => (

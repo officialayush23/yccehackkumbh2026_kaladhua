@@ -25,6 +25,31 @@ type Props = {
 
 const STORE = "spectra.analyst.box"
 
+const LC: Record<string, string> = { tree: "#2E7D32", shrub: "#9E9D24", grass: "#C0CA33", cropland: "#F9A825", built_up: "#E53935", bare: "#A1887F", water: "#1E88E5", wetland: "#26A69A", mangroves: "#00897B", moss: "#BDBDBD", snow: "#ECEFF1" }
+
+function SmallCard({ c, onFly }: { c: ChatCard; onFly: (lon: number, lat: number) => void }) {
+  if (c.type === "lakes") return (
+    <div className="flex flex-col gap-1.5 rounded-2xl bg-(--soft) p-3 text-[12.5px]">
+      <span className="text-[11px] font-medium text-ink-3 uppercase">Lakes ranked · {c.date}</span>
+      {c.lakes.map((l, i) => (
+        <button key={l.name} onClick={() => onFly(l.lon, l.lat)} className="flex items-center gap-2 rounded-xl bg-card px-2.5 py-1.5 text-left hover:bg-(--line)">
+          <span className="w-4 text-ink-3">{i + 1}</span><b className="flex-1 truncate font-medium">{l.name}</b><span className="text-ink-2">algae {l.algae} · weed {l.weed_pct}%</span>
+        </button>
+      ))}
+    </div>
+  )
+  if (c.type === "landcover") return (
+    <div className="flex flex-col gap-1.5 rounded-2xl bg-(--soft) p-3 text-[12.5px]">
+      <span className="text-[11px] font-medium text-ink-3 uppercase">Land cover · {c.date}</span>
+      <div className="flex h-3 overflow-hidden rounded-full">{c.classes.map((r) => <div key={r.class} style={{ width: `${r.pct}%`, background: LC[r.class] ?? "#999" }} title={`${r.class} ${r.pct}%`} />)}</div>
+      {c.classes.slice(0, 6).map((r) => <span key={r.class} className="flex items-center gap-2"><span className="size-2.5 rounded-sm" style={{ background: LC[r.class] ?? "#999" }} />{r.class.replace("_", " ")} <span className="ml-auto tabular-nums text-ink-2">{r.ha.toLocaleString()} ha · {r.pct}%</span></span>)}
+      <span className="text-[11px] text-ink-3">{c.source}</span>
+    </div>
+  )
+  if (c.type === "capabilities") return <div className="rounded-2xl bg-(--soft) p-3 text-[12.5px] text-ink-2">{c.can}</div>
+  return null
+}
+
 /**
  * The analyst floats above every screen of a session: drag it by its bar, resize it from the corner, fold it to a pill.
  * Investigations it starts run as background tasks, so the person keeps working while they run.
@@ -117,7 +142,7 @@ export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, 
         {msgs.map((m, i) => (
           <div key={i} className={`flex flex-col gap-2 ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div className={`max-w-[94%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed ${m.role === "user" ? "bg-foreground text-background" : "bg-(--soft)"}`}>{m.text}</div>
-            {m.cards?.filter((c) => c.type !== "context").map((c, j) => <div key={j} className="w-full">{c.type === "intake" ? (onIntake ? <IntakeCard c={c} onSubmit={onIntake} /> : null) : <CardView c={c} onScene={onScene} onFly={onFly} onOpenBrief={onOpenBrief} />}</div>)}
+            {m.cards?.filter((c) => c.type !== "context").map((c, j) => <div key={j} className="w-full">{c.type === "intake" ? (onIntake ? <IntakeCard c={c} onSubmit={onIntake} /> : null) : c.type === "lakes" || c.type === "landcover" || c.type === "capabilities" ? <SmallCard c={c} onFly={onFly} /> : <CardView c={c} onScene={onScene} onFly={onFly} onOpenBrief={onOpenBrief} />}</div>)}
             {m.runId ? <div className="w-full"><RunView id={m.runId} onBrief={() => {}} /></div> : null}
             {m.role === "agent" && m.intent ? <span className="text-[10.5px] text-ink-3">{m.intent} · {m.router === "llm" ? "DeepSeek router" : "rule router"}{m.ms ? ` · ${(m.ms / 1000).toFixed(1)} s` : ""}</span> : null}
           </div>

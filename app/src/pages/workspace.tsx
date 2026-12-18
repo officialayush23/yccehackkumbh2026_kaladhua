@@ -5,6 +5,7 @@ import { ArrowUpIcon, BotIcon, HistoryIcon, PlusIcon, CheckIcon, CircleDashedIco
 import { BriefView } from "@/components/brief-view"
 import { MapView } from "@/components/map-view"
 import { SpectrumChart, type Trace } from "@/components/spectrum-chart"
+import { GroundVerdict } from "@/pages/explore"
 import { TemporalPanel } from "@/components/temporal-panel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -244,7 +245,8 @@ export function Inspector({ px, series, brief, tab, setTab, onFly, onClose }: {
                 {series?.temporal_differencing ? ` Across ${series.temporal_differencing.dates_used} dates: ${series.temporal_differencing.verdict}.` : ""}
               </div>
             ) : null}
-            <SpectrumChart wavelengths={px.wavelengths} traces={traces} units={px.units} sparse={px.wavelengths.length < 20} />
+            <GroundVerdict px={px} />
+          <SpectrumChart wavelengths={px.wavelengths} traces={traces} units={px.units} sparse={px.wavelengths.length < 20} />
             {px.uncertainty_source ? <span className="text-[11.5px] text-ink-3">Shaded band: {px.uncertainty_source}.</span> : null}
             {series ? <TemporalPanel data={series} current={px.acquired?.slice(0, 10)} /> : <span className="text-[12px] text-ink-3">Loading temporal change…</span>}
           </div>

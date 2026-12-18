@@ -1,5 +1,9 @@
 # SPECTRA handoff
 
+> **Latest (19 Dec 2026, 01:50 IST):** read `docs/WORKLOG.md` first (newest changes and open items), then `docs/ML_RESULTS.md` (trained models and their honest results) and `docs/PLAN_V2.md`.
+> Start: `scripts\run-engine.ps1` (engine :8765) and `cd app; npm run dev` (http://localhost:1420). Demo login buttons on the sign-in page (credentials in the git-ignored `app/.env.local`).
+> Methane models: `services/ch4seg/modal_app.py` (deployed Modal app `spectra-ch4seg`, volume `spectra-ch4seg`); run any entrypoint through `services/ch4seg/run.ps1 <entry>`, which retries when the network drops.
+
 State as of 18 Dec 2026, 17:45 IST. Read this first, then `docs/STATUS.md` and `EVAL_REPORT.md`.
 
 ## 1. Rules (do not break)
@@ -10,7 +14,7 @@ State as of 18 Dec 2026, 17:45 IST. Read this first, then `docs/STATUS.md` and `
 4. **Everything on D:.** Repo `D:\GITHUB\yccehackkumbh2026_kaladhua`, data in `backend\data`, venvs in `backend\.venv` and `backend\.venv-mapl`.
 5. **Secrets stay in `backend\.env`** (gitignored). Never commit it, never paste keys in chat or docs.
 6. **Commits:** small, real, descriptive. Each teammate commits their own work from their own account. No AI co-author trailers or tool names in commits, code or docs.
-7. **Honest claims.** Report what was measured, including weak results. Never claim to beat MAPL-EMIT, never claim trained deep-learning methane models (we have none), never present a guess as a measurement.
+7. **Honest claims.** Report what was measured, including weak results. Never claim to beat MAPL-EMIT, describe the trained methane models only with the numbers in docs/ML_RESULTS.md section 4, never present a guess as a measurement.
 
 ## 2. What the handbook asks (pp. 32–34) and where we are
 

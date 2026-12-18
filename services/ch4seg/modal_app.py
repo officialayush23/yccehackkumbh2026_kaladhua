@@ -633,3 +633,81 @@ def lkscore():
     Path("../../backend/data/ch4seg").mkdir(parents=True, exist_ok=True)
     Path("../../backend/data/ch4seg/linknet_zero_shot.json").write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1)[:4000])
+
+
+# ------------------------------------------------------------------ map overlays for the app
+
+
+@app.function(image=gpu_image.pip_install("pillow==11.0.0"), volumes={"/src": src, "/data": vol}, cpu=2.0, memory=16384, timeout=1800)
+def examples(arch: str = "segformer") -> dict:
+    """For every Delhi NCR and Nagpur test scene: NASA enhancement, NASA plume outline and the model's detections as
+    transparent PNGs on the scene's own grid, with bounds, so the app can lay them on the map."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage
+
+    r = json.loads((V / "models" / f"{arch}_s0.json").read_text())
+    th, mp = r["settings"]["model"]["threshold"], r["settings"]["model"]["min_px"]
+    out, index = {}, []
+    for region in ("delhi", "nagpur"):
+        probs = np.load(V / "models" / f"{arch}_s0_{region}_prob.npz")
+        for i, (name, enh, unc, sens, lab, valid, mf) in enumerate(_region(region)):
+            p = probs[f"arr_{i}"].astype(np.float32)
+            det = (p >= th) & valid
+            dl, n = ndimage.label(det, structure=np.ones((3, 3), bool))
+            if n:
+                sz = ndimage.sum(np.ones_like(dl), dl, index=np.arange(1, n + 1))
+                keep = np.zeros(n + 1, bool); keep[1:] = sz >= mp
+                det = keep[dl]
+            nl, nn = ndimage.label(lab > 0, structure=np.ones((3, 3), bool))
+            pl, npred = ndimage.label(det, structure=np.ones((3, 3), bool))
+            hits = sorted(set(np.unique(nl[det & (nl > 0)])) - {0})
+            fa = npred - len(set(np.unique(pl[(nl > 0) & (pl > 0)])) - {0})
+            if nn == 0 and npred == 0 and region == "delhi":
+                continue
+            z = np.load(S / {"delhi": "feat_delhi", "nagpur": "feat_nagpur"}[region] / f"{name}.npz")
+            a_, b_, c_, d_, e_, f_ = [float(v) for v in z["transform"]]
+            H, W = enh.shape
+            bounds = [c_, f_ + e_ * H, c_ + a_ * W, f_]  # west, south, east, north
+            # enhancement: transparent below 300 ppm m, yellow to red up to 1500
+            e = np.nan_to_num(enh, nan=0)
+            t = np.clip((e - 300) / 1200, 0, 1)
+            rgba = np.zeros((H, W, 4), np.uint8)
+            rgba[..., 0] = 255; rgba[..., 1] = (230 * (1 - t)).astype(np.uint8); rgba[..., 2] = 0
+            # only around NASA plumes and our detections: the rest of the swath is retrieval noise (about +-900 ppm m)
+            near = ndimage.binary_dilation((lab > 0) | det, iterations=12)
+            rgba[..., 3] = np.where((e > 500) & valid & near, (110 + 140 * t), 0).astype(np.uint8)
+            ring = lambda m: m & ~ndimage.binary_erosion(m, iterations=1)  # noqa: E731
+            nasa = np.zeros((H, W, 4), np.uint8); nasa[ring(ndimage.binary_dilation(lab > 0, iterations=1))] = (255, 255, 255, 255)
+            ours = np.zeros((H, W, 4), np.uint8); ours[det] = (0, 229, 255, 150); ours[ring(ndimage.binary_dilation(det, iterations=1))] = (0, 229, 255, 255)
+            files = {}
+            for k, arr in (("enh", rgba), ("nasa", nasa), ("ours", ours)):
+                buf = io.BytesIO(); Image.fromarray(arr, "RGBA").save(buf, "PNG", optimize=True)
+                files[k] = f"{region}_{name}_{k}.png"; out[files[k]] = buf.getvalue()
+            # centre on the largest NASA plume (or the largest detection), not the midpoint between several
+            if nn:
+                big = 1 + int(np.argmax(ndimage.sum(np.ones_like(nl), nl, index=np.arange(1, nn + 1))))
+                ys, xs = np.nonzero(nl == big)
+            elif npred:
+                big = 1 + int(np.argmax(ndimage.sum(np.ones_like(pl), pl, index=np.arange(1, npred + 1))))
+                ys, xs = np.nonzero(pl == big)
+            else:
+                ys, xs = np.array([H // 2]), np.array([W // 2])
+            index.append({"region": region, "scene": name, "date": f"{name[:4]}-{name[4:6]}-{name[6:8]}", "bounds": bounds, "files": files,
+                          "nasa_plumes": int(nn), "found": len(hits), "false_alarms": int(fa),
+                          "center": [c_ + a_ * float(xs.mean()), f_ + e_ * float(ys.mean())],
+                          "max_enh_ppm_m": float(np.nanmax(np.where(lab > 0, enh, np.nan))) if nn else None})
+    index.sort(key=lambda x: (x["region"] != "delhi", -x["nasa_plumes"], -x["found"]))
+    out["index.json"] = json.dumps({"model": f"{arch} trained on NASA EMIT plume masks (India held out)", "threshold": th, "min_px": mp, "scenes": index}, indent=1).encode()
+    return out
+
+
+@app.local_entrypoint()
+def build_examples(arch: str = "segformer"):
+    files = examples.remote(arch)
+    d = Path("../../backend/data/methane_examples"); d.mkdir(parents=True, exist_ok=True)
+    for k, v in files.items():
+        (d / k).write_bytes(v)
+    print(len(files), "files,", sum(len(v) for v in files.values()) // 1024, "KB")

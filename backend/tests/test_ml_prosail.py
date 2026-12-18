@@ -1,3 +1,7 @@
+import pytest
+
+pytest.importorskip("sklearn")  # model tests run in backend\.venv-ml
+
 """PROSAIL sampling, simulation and the ensemble regressor on tiny data (seconds, no saved models)."""
 import numpy as np
 

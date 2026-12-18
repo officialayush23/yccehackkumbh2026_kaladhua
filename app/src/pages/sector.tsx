@@ -72,7 +72,8 @@ export function SectorPage() {
   const [rows, setRows] = React.useState<SessionRow[]>()
   const editing = qs.get("role") === "1" || !prof
 
-  const load = React.useCallback(() => { listSessions(sector).then(setRows).catch(() => setRows([])) }, [sector])
+  // a person sees only the sessions of the role they are in now; other roles keep theirs
+  const load = React.useCallback(() => { listSessions(sector).then((r) => setRows(prof ? r.filter((x) => x.persona === prof.persona) : r)).catch(() => setRows([])) }, [sector, prof?.persona])
   React.useEffect(() => { load() }, [load])
 
   async function start() {
@@ -113,7 +114,7 @@ export function SectorPage() {
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <span className="text-[12px] font-medium text-ink-3 uppercase">Your sessions</span>
+            <span className="text-[12px] font-medium text-ink-3 uppercase">Your sessions as {role?.label ?? "this role"}</span>
             {rows === undefined ? <span className="text-[13px] text-ink-3">Loading…</span> : rows.length === 0 ? (
               <div className="rounded-2xl bg-card p-6 text-[14px] text-ink-2">No sessions yet. A session keeps its map, answers, conversation and tasks together. <button className="underline" onClick={start}>Start the first one</button>.</div>
             ) : rows.map((r) => (

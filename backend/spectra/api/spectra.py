@@ -13,6 +13,7 @@ from ..science.confounders import classify
 from ..science.references import match, scene_references
 from ..science.spectral import usable_bands
 from ..agent.tools import jsonable
+from ..config import settings
 from ..store import Timer, cache
 
 router = APIRouter(prefix="/api", tags=["spectra"])
@@ -226,3 +227,38 @@ def chat_get(session_id: str):
 def methodology():
     return {"groups": [{"id": g, "title": t, "terms": [{"key": k, **v} for k, v in explain.TERMS.items() if v["group"] == g]}
                        for g, t in explain.GROUPS]}
+
+
+@router.get("/layers/{scene_id}/{layer}/stats")
+def layer_stats_ep(scene_id: str, layer: str):
+    """Legend, hectares per colour class, highest and lowest sectors, and (for clouds) every date of the area."""
+    from .. import layer_stats
+
+    if scene_id not in {m.scene_id for m in cache.list()}:
+        raise HTTPException(404, "unknown scene")
+    return _json_safe(layer_stats.stats(scene_id, layer))
+
+
+@router.get("/methane/examples")
+def methane_examples():
+    """Test scenes with NASA's plume outlines and the trained model's detections (services/ch4seg build_examples)."""
+    p = settings.spectra_data_dir / "methane_examples" / "index.json"
+    if not p.exists():
+        raise HTTPException(404, "methane examples not built on this machine")
+    import json as _json
+
+    return _json_safe(_json.loads(p.read_text().replace("NaN", "null")))
+
+
+@router.get("/methane/examples/{name}")
+def methane_example_file(name: str):
+    from fastapi.responses import FileResponse
+
+    import re as _re
+
+    if not _re.fullmatch(r"[a-z]+_\d{8}T\d{6}_\d{7}_\d{3}_(enh|nasa|ours)\.png", name):
+        raise HTTPException(404)
+    p = settings.spectra_data_dir / "methane_examples" / name
+    if not p.exists():
+        raise HTTPException(404)
+    return FileResponse(p, media_type="image/png", headers={"Cache-Control": "max-age=86400"})

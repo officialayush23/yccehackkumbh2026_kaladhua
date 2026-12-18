@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react"
 import { Link, NavLink, useLocation } from "react-router-dom"
 import { LogOutIcon, MoonIcon, OrbitIcon, RefreshCwIcon, SunIcon } from "lucide-react"
 
+import { Downloads } from "@/components/downloads"
 import { PageTransition } from "@/components/motion/page-transition"
 import { SPRING } from "@/components/motion/tokens"
 import { useTheme } from "@/components/theme-provider"
@@ -108,6 +109,7 @@ function TopBar() {
             <Button variant="outline" size="icon" aria-label="Refresh scenes" onClick={() => refresh()}><RefreshCwIcon /></Button>
           </>
         ) : null}
+        <Downloads />
         <ServerStatus />
         <UserMenu />
         <ThemeToggle />

@@ -189,6 +189,23 @@ def postgres_checkpointer():
 
     if not settings.supabase_db_url:
         return None
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+
+    # Supabase's pooler drops idle connections: a pool that checks each connection before use
+    # replaces the single long-lived one that failed with "the connection is closed"
+    pool = ConnectionPool(settings.supabase_db_url, min_size=1, max_size=4, open=True, check=ConnectionPool.check_connection,
+                          kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row})
+    saver = PostgresSaver(pool)
+    saver.setup()
+    return saver
+
+
+def _old_postgres_checkpointer():
+    from langgraph.checkpoint.postgres import PostgresSaver
+
+    from ..config import settings
+
     cm = PostgresSaver.from_conn_string(settings.supabase_db_url)
     saver = cm.__enter__()
     saver.setup()

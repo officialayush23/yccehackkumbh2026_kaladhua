@@ -52,6 +52,9 @@ export type ChatCard =
   | { type: "evaluation"; water?: any; agriculture?: any; lead_time?: any; cloudy_date?: any; methane?: any }
   | { type: "methane"; available: boolean; summary?: Record<string, any> }
   | { type: "error"; message: string }
+  | { type: "lakes"; date: string; lakes: { name: string; lon: number; lat: number; algae: string; priority: number; weed_pct: number; ndci: number | null; open_water_ha: number }[] }
+  | { type: "landcover"; scene_id: string; date: string; green_now_pct: number; source: string; classes: { class: string; ha: number; pct: number }[] }
+  | { type: "capabilities"; can: string }
   | { type: "intake"; sector: "crops" | "water" | "methane"; monitor: string[]; method: "search" | "location" | "draw" | null; place: string | null; question: string }
 export type ChatAction =
   | { type: "select_scene"; scene_id: string }
@@ -137,9 +140,20 @@ export const api = {
   runEvaluation: () => j<Record<string, any>>("/api/eval/run", { method: "POST" }),
   areas: () => j<Area[]>("/api/areas"),
   evalModels: () => j<Record<string, any>>("/api/eval/models"),
+  layerStats: (sceneId: string, layer: string) => j<LayerStats>(`/api/layers/${sceneId}/${layer}/stats`),
   addArea: (body: { name: string; bbox: number[]; dates?: number; days?: number }) =>
     j<{ id: string; job: string; bbox: number[]; name: string; status: string }>("/api/areas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   basemap: () => j<{ tiles: string; source: string; district_bbox: number[]; minzoom: number }>("/api/context/basemap"),
+}
+
+export type LayerStats = {
+  layer: string; scene_id: string; date: string; title: string; assessed_ha: number; median?: number
+  classes: { label: string; color: string; meaning: string; ha: number }[]
+  lowest?: { sector: string; lon: number; lat: number; median: number; ha: number }[]
+  highest?: { sector: string; lon: number; lat: number; median: number; ha: number }[]
+  cloud_pct?: number; shadow_pct?: number
+  per_date?: { scene_id: string; date: string; cloud_pct: number; shadow_pct: number }[]
+  cloudiest?: { scene_id: string; date: string; cloud_pct: number; shadow_pct: number }[]
 }
 
 export type Area = {
