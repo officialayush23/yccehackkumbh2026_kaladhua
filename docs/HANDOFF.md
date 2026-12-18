@@ -5,11 +5,11 @@ State as of 18 Dec 2026, 17:45 IST. Read this first, then `docs/STATUS.md` and `
 ## 1. Rules (do not break)
 
 1. **Real data only.** Every number, layer and pixel comes from ingested NASA EMIT or ESA Sentinel-2 cubes. No mocked overlays, RGB screenshots or hand-placed pins: the handbook disqualifies those.
-2. **Computation runs on the laptop.** The only remote compute is the LLM (DeepSeek on Modal) for agent planning and report wording. The LLM never produces a number.
+2. **Live and online by design.** SPECTRA is a set of services: the engine (FastAPI, pixel store, science) runs on the laptop; Supabase holds state; Modal runs the GPU services (DeepSeek for agent planning and report wording, MAPL-EMIT for methane). Data is pulled live from NASA Earthdata and Planetary Computer. The LLM never produces a number.
 3. **Free / open-source only.** Planetary Computer (keyless), NASA Earthdata (free token), Supabase free tier, Modal credits.
 4. **Everything on D:.** Repo `D:\GITHUB\yccehackkumbh2026_kaladhua`, data in `backend\data`, venvs in `backend\.venv` and `backend\.venv-mapl`.
 5. **Secrets stay in `backend\.env`** (gitignored). Never commit it, never paste keys in chat or docs.
-6. **Commits:** small, real, descriptive. Each teammate commits their own work from their own account.
+6. **Commits:** small, real, descriptive. Each teammate commits their own work from their own account. No AI co-author trailers or tool names in commits, code or docs.
 7. **Honest claims.** Report what was measured, including weak results. Never claim to beat MAPL-EMIT, never claim trained deep-learning methane models (we have none), never present a guess as a measurement.
 
 ## 2. What the handbook asks (pp. 32–34) and where we are
@@ -42,25 +42,30 @@ State as of 18 Dec 2026, 17:45 IST. Read this first, then `docs/STATUS.md` and `
 | Same on a 13%-cloud date | water 100%, crop 91.5% | dev machine |
 | Pixel latency | p50 3.7 ms server | dev machine; laptop pending |
 | Methane vs NASA (Gujarat, held-out granule) | 1/2 plumes hit, 861 false patches with the old setting choice; r = 0.55 vs NASA enhancement | laptop |
-| MAPL-EMIT | not yet run successfully (out of memory; low-memory loader pushed) | laptop |
+| MAPL-EMIT | not yet run successfully (laptop CPU run ran out of memory); now moved to the Modal GPU service | pending |
+
+Connections checked 18 Dec from the laptop: Supabase pooler OK (tables present; `scenes` 1 row, `investigations` 0, so no agent run has been saved yet), DeepSeek endpoint on Modal OK (`/models` 200), NASA Earthdata token OK (protected LP DAAC file 206), Planetary Computer STAC OK, GitHub push access OK. Modal CLI was not logged in on this laptop; `scripts\modal-setup.ps1` does that.
 
 ## 4. What is left, in order
 
-1. `git pull`, then `powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1`
-   (skips finished steps: cloudy date, MAPL with low-memory loader, methane re-scored by plume-level F1, latency, report, commit). Close Chrome first: MAPL needs ~5 GB free RAM.
-2. If MAPL still fails, the report keeps our detector only; say so honestly in the pitch.
-3. `cd app; npm run tauri dev` and click through: Explore (cloudy date: click a cloud, a roof, a field, a lake; check the Temporal change panel and District brief), Missions, Evaluation.
-4. Investigate: run one task end to end, approve the plan, open the brief, check the row in Supabase `investigations`.
-5. Evaluation page: add the methane JSON and MAPL comparison (currently only agriculture/water are shown).
-6. Update the deck results slide with the final EVAL_REPORT numbers; rehearse the 3-minute demo twice.
-7. Optional: `npm audit` (1 critical), `npm run tauri build` for an installer.
+1. Once: `powershell -ExecutionPolicy Bypass -File scripts\modal-setup.ps1` (Modal login in the browser, Earthdata secret, deploy `spectra-mapl`).
+2. `powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1`
+   (skips finished steps: cloudy date, MAPL on Modal, methane re-scored by plume-level F1, latency, report, commit). If Modal is unreachable it falls back to the local CPU path.
+3. If MAPL fails on both, the report keeps our detector only; say so honestly in the pitch.
+4. `cd app; npm run tauri dev` and click through: Explore (cloudy date: click a cloud, a roof, a field, a lake; check the Temporal change panel and District brief), Missions, Evaluation.
+5. Investigate: run one task end to end, approve the plan, open the brief, check the row in Supabase `investigations`.
+6. Evaluation page: add the methane JSON and MAPL comparison (currently only agriculture/water are shown).
+7. Update the deck results slide with the final EVAL_REPORT numbers; rehearse the 3-minute demo twice.
+8. Optional: `npm audit` (1 critical), `npm run tauri build` for an installer.
 
 ## 5. Commands
 
 ```powershell
 git pull
 powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1          # everything, resumable
-powershell -ExecutionPolicy Bypass -File scripts\mapl-run.ps1         # MAPL only
+powershell -ExecutionPolicy Bypass -File scripts\modal-setup.ps1      # once: Modal login, secret, deploy GPU services
+cd backend; .\.venv\Scripts\python.exe -m scripts.mapl_remote 20260402T045251_2609203_002   # MAPL on Modal
+powershell -ExecutionPolicy Bypass -File scripts\mapl-run.ps1         # MAPL on local CPU (fallback)
 powershell -ExecutionPolicy Bypass -File scripts\methane-validation.ps1
 powershell -ExecutionPolicy Bypass -File scripts\run-engine.ps1       # engine alone on :8765
 cd app; npm run tauri dev                                             # desktop app (starts the engine)
@@ -93,15 +98,23 @@ cd backend; .\.venv\Scripts\python.exe -m pytest -q tests
 - Not built (do not claim): SegFormer / U-Net / learnable matched filter, wind-aware validation, synthetic plume training.
 - Cheap upgrades if time: Ledoit–Wolf covariance shrinkage in the matched filter; uncertainty-normalised enhancement (enh / CH4UNCERT) before thresholding; a third granule with no NASA plumes to count false alarms.
 
-## 9. Option: Modal GPU microservice for heavy jobs
+## 9. Services (microservice layout)
 
-Use only for batch work that is not on the live-click path. Keep the laptop able to demo offline.
+| Service | Where | Code | Talks to |
+|---|---|---|---|
+| Engine: pixel store, science, agent, API on :8765 | laptop | `backend/spectra` | Supabase, NASA, Planetary Computer, Modal |
+| DeepSeek V4.1 Flash (OpenAI-compatible) | Modal GPU | deployed separately | engine agent |
+| MAPL-EMIT methane model | Modal T4 GPU, 32 GB RAM | `services/mapl/modal_app.py` | NASA LP DAAC (downloads itself) |
+| Database | Supabase (session pooler :5432) | `supabase/migrations` | engine |
 
 ```
-laptop engine ──POST /mapl {granule_id}──► Modal function (GPU)
-                                           downloads L1B RAD+OBS from LP DAAC itself (Earthdata token as Modal secret)
-                                           runs MAPL-EMIT (TF on GPU)
-◄── enhancement.npy + predicted.parquet ───  (tens of MB, cached in backend\data\mapl)
+engine ──granule id──► Modal spectra-mapl.run_granule (GPU)
+                       downloads L1B RAD + OBS from LP DAAC (Earthdata token = Modal secret "earthdata")
+                       runs MAPL-EMIT with MAPL's own, unmodified reader
+◄── enhancement.npy, predicted.parquet, plumes.npy/json, run.json (tens of MB) → backend\data\mapl
 ```
 
-Good fits: MAPL over many granules, a no-plume control granule, any future training. Trade-offs: breaks rule 2 unless the team agrees, needs internet, Earthdata token stored on Modal. Results are cached locally, so the stage demo still runs offline.
+Setup once: `powershell -ExecutionPolicy Bypass -File scripts\modal-setup.ps1` (Modal login, secret, deploy).
+Run: `cd backend; .\.venv\Scripts\python.exe -m scripts.mapl_remote 20260402T045251_2609203_002 20260526T075740_2614605_007`.
+NASA files and weights are cached in the Modal volume `spectra-mapl-cache`, so reruns skip the 1.8 GB download.
+The local CPU path (`scripts\mapl-run.ps1`, low-memory loader) stays as a fallback.

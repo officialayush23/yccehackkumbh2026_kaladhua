@@ -20,14 +20,14 @@ Updated 18 Dec 2026, 16:45 IST. Tick items as they are done.
 | # | Item | Who | How |
 |---|---|---|---|
 | 1 | Methane rerun with smoothing + threshold chosen on the calibration granule | laptop | `scripts\run-all.ps1` step 4 |
-| 1b | MAPL-EMIT (Google/JPL deep-learning model) run locally on the same scenes, scored the same way | laptop | `run-all.ps1` step 4 (`scripts\mapl-run.ps1`) |
+| 1b | MAPL-EMIT (Google/JPL deep-learning model) on the same scenes, scored the same way | Modal GPU | `scripts\modal-setup.ps1` once, then `scripts.mapl_remote` |
 | 2 | Restore Sentinel-2 sections of EVAL_REPORT.md (laptop has no S2 scenes yet) | laptop | `run-all.ps1` steps 2–3, 6 |
 | 3 | Pixel latency benchmark on the laptop (report section 4 is empty) | laptop | `run-all.ps1` step 5 |
 | 4 | Commit the full report | laptop | `run-all.ps1` step 7 |
 | 5 | First run of the desktop app on Windows | Ayush | `cd app; npm run tauri dev` |
 | 6 | One agent investigation end to end in the app (report writer + Supabase save untested live) | Ayush | Investigate tab, approve plan, download brief |
 | 7 | EMIT ingest from the app's Satellite data page on Windows (only done via scripts so far) | Ayush | Satellite data → EMIT L2A → Nagpur city |
-| 8 | Update deck results slide with methane numbers from EVAL_REPORT.md | Claude | after item 1 |
+| 8 | Update deck results slide with methane numbers from EVAL_REPORT.md | Shreeviraj | after item 1 |
 | 9 | Demo rehearsal: lake, roof, field, compare dates, split view, one agent task; warm up DeepSeek | team | — |
 | 10 | Optional: installer build | Ayush | `cd app; npm run tauri build` |
 | 11 | Optional: `npm audit` critical warning in the app dependencies | team | `cd app; npm audit` |

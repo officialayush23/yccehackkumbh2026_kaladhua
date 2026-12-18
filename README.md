@@ -15,4 +15,4 @@ HackKumbh 2026 · SDG-01 Orbital Planet Health Monitor · YCCE Nagpur
 powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
 cd app; npm run tauri dev
 ```
-All computation runs locally except DeepSeek inference. See [docs/RUNBOOK.md](docs/RUNBOOK.md), [docs/PLAN.md](docs/PLAN.md) and [EVAL_REPORT.md](EVAL_REPORT.md).
+Engine runs on the laptop; DeepSeek and the MAPL-EMIT methane model run as GPU services on Modal; state lives in Supabase. See [docs/HANDOFF.md](docs/HANDOFF.md), [docs/RUNBOOK.md](docs/RUNBOOK.md), [docs/PLAN.md](docs/PLAN.md) and [EVAL_REPORT.md](EVAL_REPORT.md).
