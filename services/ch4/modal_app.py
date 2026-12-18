@@ -115,7 +115,7 @@ def column_noise(mf):
 
 
 # ----------------------------------------------------------------------------- prep
-@app.function(cpu=4.0, memory=24576, timeout=1800, volumes={"/v": vol}, secrets=[modal.Secret.from_name("earthdata")],
+@app.function(cpu=4.0, memory=8192, timeout=1800, volumes={"/v": vol}, secrets=[modal.Secret.from_name("earthdata")],
               retries=1)
 def prep(granule: str, plume_urls: list[str], aoi: list[float] = list(AOI_DEFAULT), subdir: str = "feat") -> dict:
     """granule like '20250323T085611_2508206_002'. Returns a summary; features saved to /v/feat."""
@@ -264,14 +264,14 @@ def prep_india(manifest: str = "backend/data/ch4/india_manifest.json"):
 
 
 @app.local_entrypoint()
-def prep_all(manifest: str = "backend/data/ch4/mumbai_manifest.json"):
+def prep_all(manifest: str = "backend/data/ch4/mumbai_manifest.json", subdir: str = "feat"):
     m = json.loads(Path(manifest).read_text())
     gr = m["granules"]
-    res = list(prep.map(gr, kwargs={"plume_urls": m["plume_urls"], "aoi": m["aoi"]}, return_exceptions=True))
+    res = list(prep.map(gr, kwargs={"plume_urls": m["plume_urls"], "aoi": m["aoi"], "subdir": subdir}, return_exceptions=True))
     out = []
     for g, r in zip(gr, res):
         out.append(r if isinstance(r, dict) else {"granule": g, "error": repr(r)[:400]})
-    Path(manifest).with_name("prep_results.json").write_text(json.dumps(out, indent=1))
+    Path(manifest).with_name(f"prep_results_{subdir}.json").write_text(json.dumps(out, indent=1))
     ok = [r for r in out if "shape" in r]
     print(f"{len(ok)} prepared, {sum('skipped' in r for r in out)} skipped, {sum('error' in r for r in out)} errors")
     for r in out:
@@ -346,6 +346,105 @@ def run_fold(fold: int, steps: int = 1500, seed: int = 0, drop: list[str] | None
             "gpu": torch.cuda.get_device_name(0), "seconds": round(time.time() - t0, 1)}
 
 
+@app.function(gpu="A10G", memory=16384, timeout=5400, volumes={"/v": vol})
+def run_fold_ens(fold: int, seeds: list[int], steps: int = 3000, exclude: list[str] | None = None) -> dict:
+    """Same protocol as run_fold, but the detector is the mean probability of len(seeds) U-Nets.
+    Scenes in `exclude` (external test regions) are removed from training and validation entirely."""
+    import numpy as np
+    import torch
+
+    import core
+
+    t0 = time.time()
+    scenes, keep = _scenes(None, True)
+    scenes = [s for s in scenes if s["g"] not in set(exclude or [])]
+    pos_days, folds = _folds(scenes)
+    ex = [s for s in scenes if s.get("extra")]
+    val = ex[::5]
+    vg = {s["g"] for s in val}
+    if fold < 0:
+        test_ids = []
+    else:
+        d, test_ids = folds[fold]
+    test = [s for s in scenes if s["g"] in test_ids and not s.get("extra")]
+    train = [s for s in scenes if s["g"] not in test_ids and s["g"] not in vg]
+    nets, weights = [], []
+    for sd in seeds:
+        net = core.train(train, steps, sd, cin=len(keep))
+        nets.append(net)
+        buf = io.BytesIO(); torch.save({k: v.cpu() for k, v in net.state_dict().items()}, buf); weights.append(buf.getvalue())
+    ens = lambda x: np.mean([core.predict(n, x) for n in nets], axis=0)
+    thr, mp = core.fit_threshold([ens(s["x"]) for s in val], val)
+    k, kmp = core.fit_mf_sigma(val)
+    out = {"fold": fold, "seeds": seeds, "steps": steps, "model_threshold": thr, "model_min_px": mp, "mf_sigma": k,
+           "mf_min_px": kmp, "n_train": len(train), "n_val": len(val), "excluded": sorted(exclude or []),
+           "gpu": torch.cuda.get_device_name(0), "seconds": round(time.time() - t0, 1)}
+    if fold < 0:
+        out["weights"] = weights
+        return out
+    probs = [ens(s["x"]) for s in test]
+    rm = [core.score((p_ > thr) & ~s["cloud"], s, mp) | {"g": s["g"]} for p_, s in zip(probs, test)]
+    rb = [core.score(core.mf_mask(s, k), s, kmp) | {"g": s["g"]} for s in test]
+    curve_m, curve_b = [], []
+    for t in (0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99):
+        for mpx in (6, 12, 20, 40):
+            rows = [core.score((p_ > t) & ~s["cloud"], s, mpx) for p_, s in zip(probs, test)]
+            curve_m.append({"threshold": t, "min_px": mpx, "rows": rows})
+    for kk in (3, 4, 5, 6, 8, 10, 12, 15):
+        for mpx in (6, 12, 20, 40):
+            rows = [core.score(core.mf_mask(s, kk), s, mpx) for s in test]
+            curve_b.append({"sigma": kk, "min_px": mpx, "rows": rows})
+    out |= {"curve_model": curve_m, "curve_mf": curve_b}
+    out |= {"test_day": d, "model": core.summarise(rm), "mf_baseline": core.summarise(rb),
+            "per_scene_model": rm, "per_scene_mf": rb}
+    return out
+
+
+@app.local_entrypoint()
+def cv_ens(seeds: str = "1,2,3", steps: int = 3000, exclude: str = "backend/data/ch4/exclude_from_training.json",
+           out_dir: str = "backend/data/ch4"):
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    import core
+
+    sd = [int(x) for x in seeds.split(",")]
+    exc = json.loads(Path(exclude).read_text()) if exclude else []
+    idx = list(range(n_folds.remote())) + [-1]
+    t0 = time.time()
+    rs = list(run_fold_ens.map(idx, kwargs={"seeds": sd, "steps": steps, "exclude": exc}))
+    folds = [r for r in rs if r["fold"] >= 0]
+    fin = [r for r in rs if r["fold"] < 0][0]
+    od = Path(out_dir) / "final"; od.mkdir(parents=True, exist_ok=True)
+    names = []
+    for s_, w in zip(sd, fin.pop("weights")):
+        n = f"unet_{core.FEATURE_VERSION}_ens_s{s_}.pt"; (od / n).write_bytes(w); names.append(n)
+    allm = [x for r in folds for x in r["per_scene_model"]]
+    allb = [x for r in folds for x in r["per_scene_mf"]]
+    res = {"seeds": sd, "steps": steps, "feature_version": core.FEATURE_VERSION, "features": core.FEATURES,
+           "extra_india": True, "excluded_from_training": exc, "wall_seconds": round(time.time() - t0, 1),
+           "overall_model": core.summarise(allm), "overall_mf_baseline": core.summarise(allb), "folds": folds,
+           "final": fin | {"weight_files": names}}
+    def curve(key, knob):
+        pts = []
+        for j, c0 in enumerate(folds[0][key]):
+            rows = [x for r in folds for x in r[key][j]["rows"]]
+            pts.append({knob: c0[knob], "min_px": c0["min_px"]} | core.summarise(rows))
+        for r in folds:
+            r.pop(key)
+        return pts
+    res["curve_model"] = curve("curve_model", "threshold")
+    res["curve_mf"] = curve("curve_mf", "sigma")
+    (Path(out_dir) / "cv_ens.json").write_text(json.dumps(res, indent=1))
+    (od / "model.json").write_text(json.dumps({"weights": names, "threshold": fin["model_threshold"],
+                                               "min_px": fin["model_min_px"], "baseline_sigma": fin["mf_sigma"],
+                                               "baseline_min_px": fin["mf_min_px"], "features": core.FEATURES,
+                                               "feature_version": core.FEATURE_VERSION, "seeds": sd, "steps": steps,
+                                               "excluded_from_training": exc}, indent=1))
+    print(json.dumps({k: res[k] for k in ("overall_model", "overall_mf_baseline", "wall_seconds")}, indent=1))
+    print("final", {k: v for k, v in fin.items()})
+
+
 @app.function(volumes={"/v": vol}, timeout=600)
 def n_folds() -> int:
     return len(_folds(_scenes(None)[0])[1])
@@ -383,15 +482,15 @@ def cv(steps: int = 1500, seed: int = 0, drop: str = "", out_dir: str = "backend
 
 
 @app.function(volumes={"/v": vol}, timeout=600)
-def fetch_features(names: list[str]) -> dict:
-    return {n: (V / "feat" / f"{n}.npz").read_bytes() for n in names if (V / "feat" / f"{n}.npz").exists()}
+def fetch_features(names: list[str], subdir: str = "feat") -> dict:
+    return {n: (V / subdir / f"{n}.npz").read_bytes() for n in names if (V / subdir / f"{n}.npz").exists()}
 
 
 @app.local_entrypoint()
-def pull(manifest: str = "backend/data/ch4/mumbai_manifest.json", out_dir: str = "backend/data/ch4/feat"):
+def pull(manifest: str = "backend/data/ch4/mumbai_manifest.json", subdir: str = "feat"):
     m = json.loads(Path(manifest).read_text())
-    od = Path(out_dir); od.mkdir(parents=True, exist_ok=True)
-    got = fetch_features.remote(m["granules"])
+    od = Path("backend/data/ch4") / subdir; od.mkdir(parents=True, exist_ok=True)
+    got = fetch_features.remote(m["granules"], subdir)
     for n, b in got.items():
         (od / f"{n}.npz").write_bytes(b)
     print(f"pulled {len(got)} feature files, {sum(len(b) for b in got.values()) / 1e6:.0f} MB")
