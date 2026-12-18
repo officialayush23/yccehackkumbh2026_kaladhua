@@ -12,6 +12,9 @@ type Props = {
   mapRef?: React.MutableRefObject<maplibregl.Map | undefined>
   className?: string
   opacity?: number
+  /** drawn on top of `layer`, e.g. clouds & quality or crop severity over true colour */
+  overlay?: string
+  overlayOpacity?: number
 }
 
 const BASE: maplibregl.StyleSpecification = {
@@ -20,17 +23,22 @@ const BASE: maplibregl.StyleSpecification = {
   layers: [{ id: "osm", type: "raster", source: "osm", paint: { "raster-saturation": -0.9, "raster-opacity": 0.55 } }],
 }
 
-export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, className, opacity = 1 }: Props) {
+export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, className, opacity = 1, overlay, overlayOpacity = 0.75 }: Props) {
   const el = React.useRef<HTMLDivElement>(null)
   const map = React.useRef<maplibregl.Map | undefined>(undefined)
   const pin = React.useRef<maplibregl.Marker | undefined>(undefined)
   const pick = React.useRef(onPick)
+  // isStyleLoaded() is false while tiles load, and "load" fires only once: queue work until the first load instead
+  const ready = React.useRef(false)
+  const whenReady = React.useRef<(() => void)[]>([])
+  const onReady = (f: () => void) => (ready.current ? f() : whenReady.current.push(f))
   pick.current = onPick
 
   React.useEffect(() => {
     const m = new maplibregl.Map({ container: el.current!, style: BASE, center: [79.09, 21.15], zoom: 10, attributionControl: { compact: true } })
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
     m.on("click", (e) => pick.current?.(e.lngLat.lng, e.lngLat.lat))
+    m.once("load", () => { ready.current = true; whenReady.current.splice(0).forEach((f) => f()) })
     map.current = m
     if (mapRef) mapRef.current = m
     return () => m.remove()
@@ -62,15 +70,35 @@ export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, classN
       const [x0, y0, x1, y1] = scene.bbox
       m.addSource("scene", { type: "raster", tiles: [tileUrl(scene.scene_id, layer)], tileSize: 256, bounds: [x0, y0, x1, y1] })
       m.addLayer({ id: "scene", type: "raster", source: "scene", paint: { "raster-opacity": opacity, "raster-resampling": ["rgb", "falsecolor", "swir"].includes(layer) ? "linear" : "nearest" } })
+      if (m.getLayer("overlay")) m.moveLayer("overlay") // overlays always stay above the base layer
     }
-    m.isStyleLoaded() ? apply() : m.once("load", apply)
+    onReady(apply)
   }, [scene?.scene_id, layer, scene?.layers.length])
 
   React.useEffect(() => {
     const m = map.current
     if (!m || !scene) return
+    const apply = () => {
+      if (m.getLayer("overlay")) m.removeLayer("overlay")
+      if (m.getSource("overlay")) m.removeSource("overlay")
+      if (!overlay || !scene.layers.includes(overlay)) return
+      const [x0, y0, x1, y1] = scene.bbox
+      m.addSource("overlay", { type: "raster", tiles: [tileUrl(scene.scene_id, overlay)], tileSize: 256, bounds: [x0, y0, x1, y1] })
+      m.addLayer({ id: "overlay", type: "raster", source: "overlay", paint: { "raster-opacity": overlayOpacity, "raster-resampling": "nearest" } })
+    }
+    onReady(apply)
+  }, [scene?.scene_id, overlay, scene?.layers.length, layer])
+
+  React.useEffect(() => {
+    const m = map.current
+    if (m?.getLayer("overlay")) m.setPaintProperty("overlay", "raster-opacity", overlayOpacity)
+  }, [overlayOpacity])
+
+  React.useEffect(() => {
+    const m = map.current
+    if (!m || !scene) return
     const fit = () => m.fitBounds(scene.bbox as [number, number, number, number], { padding: 24, duration: 0 })
-    m.isStyleLoaded() ? fit() : m.once("load", fit)
+    onReady(fit)
   }, [scene?.scene_id])
 
   React.useEffect(() => {
