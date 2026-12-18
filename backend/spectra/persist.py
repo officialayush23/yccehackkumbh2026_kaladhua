@@ -119,3 +119,63 @@ def recent_investigations(limit: int = 20) -> list[dict]:
     except Exception as e:
         log.warning("supabase read failed: %s", e)
         return []
+
+
+# ---- analyst chat -------------------------------------------------------
+
+def _rows(cur) -> list[dict]:
+    cols = [d.name for d in cur.description]
+    return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+
+@_safe
+def save_chat_turn(session_id: str, context: dict, user_text: str | None, reply: dict) -> None:
+    """One exchange: the session's memory (area, date, mission, goal) plus the user line and the agent reply."""
+    ctx = {k: v for k, v in context.items() if k != "history"}
+    with _conn() as c:
+        c.execute(
+            """insert into public.chat_sessions (id, title, context) values (%s, %s, %s)
+               on conflict (id) do update set context = excluded.context, updated_at = now(),
+                 title = coalesce(public.chat_sessions.title, excluded.title)""",
+            (session_id, (user_text or "")[:80] or None, json.dumps(ctx, default=str)),
+        )
+        if user_text:
+            c.execute("insert into public.chat_messages (session_id, role, text) values (%s,'user',%s)", (session_id, user_text))
+        c.execute(
+            """insert into public.chat_messages (session_id, role, text, intent, router, cards, actions, ms)
+               values (%s,'agent',%s,%s,%s,%s,%s,%s)""",
+            (session_id, reply.get("reply", ""), reply.get("intent"), reply.get("router"),
+             json.dumps(reply.get("cards", []), default=str), json.dumps(reply.get("actions", []), default=str), reply.get("ms")),
+        )
+
+
+def load_chat(session_id: str) -> dict | None:
+    """The stored session: its memory and every message, oldest first. None if unknown or Supabase is off."""
+    if not enabled():
+        return None
+    try:
+        with _conn() as c:
+            s = _rows(c.execute("select id, title, context, created_at, updated_at from public.chat_sessions where id = %s", (session_id,)))
+            if not s:
+                return None
+            msgs = _rows(c.execute(
+                "select role, text, intent, router, cards, actions, ms, created_at from public.chat_messages where session_id = %s order by id",
+                (session_id,)))
+            return {**s[0], "messages": msgs}
+    except Exception as e:
+        log.warning("supabase read failed: %s", e)
+        return None
+
+
+def recent_chats(limit: int = 30) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        with _conn() as c:
+            return _rows(c.execute(
+                """select s.id, s.title, s.context, s.updated_at,
+                          (select count(*) from public.chat_messages m where m.session_id = s.id and m.role = 'user') as turns
+                   from public.chat_sessions s order by s.updated_at desc limit %s""", (limit,)))
+    except Exception as e:
+        log.warning("supabase read failed: %s", e)
+        return []

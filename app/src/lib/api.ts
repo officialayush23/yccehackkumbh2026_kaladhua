@@ -58,6 +58,8 @@ export type ChatAction =
   | { type: "fly_to"; lon: number; lat: number; zoom?: number }
   | { type: "pick"; lon: number; lat: number }
   | { type: "start_investigation"; task: string }
+export type ChatSummary = { id: string; title: string | null; context: Record<string, any>; updated_at: string; turns: number }
+export type SavedChat = { id: string; title: string | null; context: Record<string, any>; messages: { role: "user" | "agent"; text: string; intent?: string; router?: string; cards?: ChatCard[]; actions?: ChatAction[]; ms?: number }[] }
 export type ChatResponse = { session_id: string; intent: string; router: "llm" | "rules"; reply: string; cards: ChatCard[]; actions: ChatAction[]; context: Extract<ChatCard, { type: "context" }>; ms: number }
 
 export type References = { wavelengths: number[]; references: Record<string, { values: (number | null)[]; p25?: (number | null)[]; p75?: (number | null)[]; n_pixels?: number; source: string }> }
@@ -83,8 +85,10 @@ export const api = {
     if (compare) q.set("compare", compare)
     return j<PixelResponse>(`/api/spectra/pixel?${q}`, { signal })
   },
-  chat: (message: string, session_id?: string, context?: Record<string, unknown>) =>
-    j<ChatResponse>("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, session_id, context }) }),
+  chat: (message: string, session_id?: string, context?: Record<string, unknown>, silent = false) =>
+    j<ChatResponse>("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, session_id, context, silent }) }),
+  chats: () => j<{ enabled: boolean; chats: ChatSummary[] }>("/api/chats"),
+  chatGet: (id: string) => j<SavedChat>(`/api/chats/${id}`),
   brief: (sceneId: string) => j<Brief>(`/api/brief/${sceneId}`),
   methodology: () => j<{ groups: { id: string; title: string; terms: Term[] }[] }>("/api/methodology"),
   series: (lon: number, lat: number, instrument = "Sentinel-2") =>

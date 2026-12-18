@@ -38,10 +38,19 @@ export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, classN
     const m = new maplibregl.Map({ container: el.current!, style: BASE, center: [79.09, 21.15], zoom: 10, attributionControl: { compact: true } })
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
     m.on("click", (e) => pick.current?.(e.lngLat.lng, e.lngLat.lat))
-    m.once("load", () => { ready.current = true; whenReady.current.splice(0).forEach((f) => f()) })
+    m.once("load", () => {
+      ready.current = true
+      // one failing step must not stop the rest (it used to leave the photo off the map)
+      whenReady.current.splice(0).forEach((f) => { try { f() } catch (e) { console.warn("map setup", e) } })
+    })
     map.current = m
     if (mapRef) mapRef.current = m
-    return () => m.remove()
+    return () => {
+      // React dev mode mounts twice: drop work queued for this map so it never runs on the removed one
+      ready.current = false
+      whenReady.current = []
+      m.remove()
+    }
   }, [])
 
   // keep two maps in lock-step for the side-by-side RGB vs spectral view
@@ -93,6 +102,23 @@ export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, classN
     const m = map.current
     if (m?.getLayer("overlay")) m.setPaintProperty("overlay", "raster-opacity", overlayOpacity)
   }, [overlayOpacity])
+
+  React.useEffect(() => {
+    const m = map.current
+    if (!m || !scene) return
+    const draw = () => {
+      const [x0, y0, x1, y1] = scene.bbox
+      const data: any = { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] } }
+      const src = m.getSource("footprint") as maplibregl.GeoJSONSource | undefined
+      if (src) src.setData(data)
+      else {
+        m.addSource("footprint", { type: "geojson", data })
+        m.addLayer({ id: "footprint", type: "line", source: "footprint", paint: { "line-color": "#0066B3", "line-width": 2, "line-dasharray": [2, 1.5] } })
+      }
+      m.moveLayer("footprint")
+    }
+    onReady(draw)
+  }, [scene?.scene_id])
 
   React.useEffect(() => {
     const m = map.current

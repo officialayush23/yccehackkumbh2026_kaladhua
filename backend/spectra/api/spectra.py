@@ -168,12 +168,32 @@ class ChatIn(BaseModel):
     message: str
     session_id: str | None = None
     context: dict | None = None
+    silent: bool = False  # the automatic greeting: not stored as a user message
 
 
 @router.post("/chat")
 def chat_turn(body: ChatIn):
     """Agent-first workspace: route → compute with tools → explain. Numbers come only from tools."""
-    return jsonable(chat.handle(body.session_id, body.message, body.context))
+    return jsonable(chat.handle(body.session_id, body.message, body.context, body.silent))
+
+
+@router.get("/chats")
+def chat_list(limit: int = 30):
+    """Saved analyst conversations, newest first (Supabase)."""
+    from .. import persist
+
+    return jsonable({"enabled": persist.enabled(), "chats": persist.recent_chats(limit)})
+
+
+@router.get("/chats/{session_id}")
+def chat_get(session_id: str):
+    """One saved conversation with every message, so the workspace can reopen it."""
+    from .. import persist
+
+    saved = persist.load_chat(session_id)
+    if not saved:
+        raise HTTPException(404, "chat not found")
+    return jsonable(saved)
 
 
 @router.get("/methodology")

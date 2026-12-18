@@ -1,6 +1,6 @@
 import * as React from "react"
 import type maplibregl from "maplibre-gl"
-import { ArrowUpIcon, BotIcon, CheckIcon, CircleDashedIcon, CloudIcon, FileTextIcon, LayersIcon, MicroscopeIcon, SparklesIcon, XIcon } from "lucide-react"
+import { ArrowUpIcon, BotIcon, HistoryIcon, PlusIcon, CheckIcon, CircleDashedIcon, CloudIcon, FileTextIcon, LayersIcon, MicroscopeIcon, SparklesIcon, XIcon } from "lucide-react"
 
 import { BriefView } from "@/components/brief-view"
 import { MapView } from "@/components/map-view"
@@ -8,7 +8,7 @@ import { SpectrumChart, type Trace } from "@/components/spectrum-chart"
 import { TemporalPanel } from "@/components/temporal-panel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { api, eventsUrl, reportUrl, type Brief, type ChatAction, type ChatCard, type ChatResponse, type PixelResponse, type SeriesResponse } from "@/lib/api"
+import { api, eventsUrl, reportUrl, type Brief, type ChatAction, type ChatCard, type ChatResponse, type ChatSummary, type PixelResponse, type SeriesResponse } from "@/lib/api"
 import { useScenes } from "@/lib/scenes"
 
 type Msg = { role: "user" | "agent"; text: string; cards?: ChatCard[]; intent?: string; router?: string; ms?: number; runId?: string }
@@ -260,7 +260,14 @@ export function WorkspacePage() {
   const [msgs, setMsgs] = React.useState<Msg[]>([])
   const [input, setInput] = React.useState("")
   const [busy, setBusy] = React.useState(false)
-  const [session, setSession] = React.useState<string>()
+  const [session, setSessionState] = React.useState<string>()
+  // the session id survives reloads; the conversation itself is stored in Supabase by the engine
+  const setSession = (id?: string) => {
+    setSessionState(id)
+    try { id ? localStorage.setItem("spectra.chat", id) : localStorage.removeItem("spectra.chat") } catch { /* storage off */ }
+  }
+  const [history, setHistory] = React.useState<ChatSummary[]>()
+  const [showHistory, setShowHistory] = React.useState(false)
   const [overlay, setOverlay] = React.useState<string>("")
   const [ovOpacity, setOvOpacity] = React.useState(0.75)
   const [px, setPx] = React.useState<PixelResponse>()
@@ -278,8 +285,35 @@ export function WorkspacePage() {
   React.useEffect(() => {
     if (greeted.current) return
     greeted.current = true
-    send("hi", true)
+    let saved: string | null = null
+    try { saved = localStorage.getItem("spectra.chat") } catch { /* storage off */ }
+    if (saved) openChat(saved)
+    else send("hi", true)
   }, [])
+
+  // reopen a saved conversation: messages from Supabase, the engine rebuilds its memory on the next turn
+  async function openChat(id: string) {
+    setShowHistory(false)
+    try {
+      const c = await api.chatGet(id)
+      setMsgs(c.messages.map((m) => ({ role: m.role, text: m.text, cards: m.cards ?? undefined, intent: m.intent, router: m.router, ms: m.ms })))
+      setSession(id)
+      const last = [...c.messages].reverse().find((m) => m.role === "agent" && m.actions?.length)
+      const sc = c.context?.scene_id
+      if (sc) setSceneId(sc)
+      if (last?.actions) for (const a of last.actions) if (a.type === "set_layer") setOverlay(a.layer === "rgb" ? "" : a.layer)
+    } catch {
+      setSession(undefined); setMsgs([]); send("hi", true, undefined)
+    }
+  }
+  function newChat() {
+    setShowHistory(false); setMsgs([]); setSession(undefined); send("hi", true, null)
+  }
+  async function toggleHistory() {
+    if (showHistory) return setShowHistory(false)
+    setShowHistory(true)
+    try { setHistory((await api.chats()).chats) } catch { setHistory([]) }
+  }
 
   const fly = (lon: number, lat: number, zoom = 15) => mapRef.current?.flyTo({ center: [lon, lat], zoom, duration: 900 })
 
@@ -308,13 +342,14 @@ export function WorkspacePage() {
     if (b) openBrief(b)
   }
 
-  async function send(text: string, silent = false) {
+  async function send(text: string, silent = false, forceSession?: string | null) {
     if (!text.trim() || busy) return
     setBusy(true)
     if (!silent) setMsgs((m) => [...m, { role: "user", text }])
     setInput("")
     try {
-      const r = await api.chat(text, session, { scene_id: sceneRef.current?.scene_id })
+      const sid = forceSession === null ? undefined : (forceSession ?? session)
+      const r = await api.chat(text, sid, { scene_id: sceneRef.current?.scene_id }, silent)
       setSession(r.session_id)
       const run = r.actions.find((a) => a.type === "start_investigation") as Extract<ChatAction, { type: "start_investigation" }> | undefined
       let runId: string | undefined
@@ -339,7 +374,25 @@ export function WorkspacePage() {
             <span className="text-[14px] font-semibold">SPECTRA analyst</span>
             <span className="text-[11.5px] text-ink-3">Plans with DeepSeek · every number from the local engine</span>
           </div>
+          <div className="ml-auto flex gap-1">
+            <button onClick={toggleHistory} title="Past conversations (saved in Supabase)" className={`flex size-8 items-center justify-center rounded-full ${showHistory ? "bg-foreground text-background" : "hover:bg-(--soft)"}`}><HistoryIcon className="size-4" /></button>
+            <button onClick={newChat} title="New conversation" className="flex size-8 items-center justify-center rounded-full hover:bg-(--soft)"><PlusIcon className="size-4" /></button>
+          </div>
         </div>
+        {showHistory ? (
+          <div className="flex max-h-[45%] flex-col gap-1 overflow-y-auto border-b border-line px-3 py-2">
+            <span className="px-1 text-[11px] font-medium text-ink-3 uppercase">Saved conversations</span>
+            {history === undefined ? <span className="px-1 py-2 text-[12.5px] text-ink-3">Loading…</span>
+              : history.length === 0 ? <span className="px-1 py-2 text-[12.5px] text-ink-3">Nothing saved yet. Conversations are stored once Supabase is connected.</span>
+              : history.map((h) => (
+                <button key={h.id} onClick={() => openChat(h.id)}
+                  className={`flex flex-col rounded-xl px-2.5 py-1.5 text-left hover:bg-(--soft) ${h.id === session ? "bg-(--soft)" : ""}`}>
+                  <span className="truncate text-[13px]">{h.title || "Conversation"}</span>
+                  <span className="text-[11px] text-ink-3">{new Date(h.updated_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {h.turns} question{h.turns === 1 ? "" : "s"}{h.context?.mission ? ` · ${h.context.mission}` : ""}</span>
+                </button>
+              ))}
+          </div>
+        ) : null}
         <div ref={list} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
           {msgs.map((m, i) => (
             <div key={i} className={`flex flex-col gap-2 ${m.role === "user" ? "items-end" : "items-start"}`}>

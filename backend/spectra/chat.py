@@ -293,9 +293,36 @@ def _phrase(intent: str, msg: str, facts: dict, ctx: dict) -> str:
         return _template(intent, facts, ctx)
 
 
-def handle(session_id: str | None, message: str, ui_ctx: dict | None = None) -> dict:
+def _restore(sid: str) -> dict | None:
+    """After an engine restart, rebuild a session's memory from Supabase."""
+    from . import persist
+
+    saved = persist.load_chat(sid)
+    if not saved:
+        return None
+    ctx = {"area": "Nagpur", "mission": None, "scene_id": None, "goal": None, **(saved.get("context") or {})}
+    hist = [{"role": "user" if m["role"] == "user" else "assistant", "content": m["text"]} for m in saved["messages"]]
+    ctx["history"] = hist[-20:]
+    return ctx
+
+
+def _save(sid: str, ctx: dict, user_text: str | None, out: dict) -> None:
+    """Write the turn to Supabase on a background thread so the reply is never slowed down."""
+    import threading
+
+    from . import persist
+
+    snap = {k: v for k, v in ctx.items() if k != "history"}
+    threading.Thread(target=persist.save_chat_turn, args=(sid, snap, user_text, out), daemon=True).start()
+
+
+def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, silent: bool = False) -> dict:
     t0 = time.perf_counter()
     sid = session_id or str(uuid.uuid4())
+    if sid not in SESSIONS and session_id:
+        restored = _restore(sid)
+        if restored:
+            SESSIONS[sid] = restored
     ctx = SESSIONS.setdefault(sid, {"area": "Nagpur", "mission": None, "scene_id": None, "goal": None, "history": []})
     if ui_ctx:  # the map's current scene is part of the context
         for k in ("scene_id", "mission"):
@@ -361,5 +388,7 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None) -> 
     facts = {"intent": intent, "context": _ctx_summary(ctx), "cards": cards}
     reply = _phrase(intent, message, facts, ctx)
     ctx["history"] = (ctx["history"] + [{"role": "user", "content": message}, {"role": "assistant", "content": reply}])[-20:]
-    return {"session_id": sid, "intent": intent, "router": router, "reply": reply, "cards": cards, "actions": actions,
-            "context": _context_card(ctx), "ms": round((time.perf_counter() - t0) * 1000, 1)}
+    out = {"session_id": sid, "intent": intent, "router": router, "reply": reply, "cards": cards, "actions": actions,
+           "context": _context_card(ctx), "ms": round((time.perf_counter() - t0) * 1000, 1)}
+    _save(sid, ctx, None if silent else message, out)
+    return out
