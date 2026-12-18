@@ -74,13 +74,30 @@ def run_swath(nc_path: Path, k_full: np.ndarray | None = None, col_block: int = 
     return enh, {"algorithm": "column-wise matched filter", "version": ALGO_VERSION, "window_nm": WINDOW_NM, "bands": int(sel.sum())}
 
 
+def smooth_enhancement(enh: np.ndarray, sigma_px: float) -> np.ndarray:
+    """Gaussian smoothing that ignores NaNs. Plumes are spatially coherent over several
+    60 m pixels; matched-filter noise is mostly pixel-to-pixel, so smoothing raises SNR."""
+    if not sigma_px:
+        return enh
+    valid = np.isfinite(enh)
+    num = ndimage.gaussian_filter(np.where(valid, enh, 0.0).astype(np.float32), sigma_px)
+    den = ndimage.gaussian_filter(valid.astype(np.float32), sigma_px)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out = num / den
+    out[~valid] = np.nan
+    return out
+
+
 def segment_plumes(enh: np.ndarray, sigma_thresh: float = 3.0, min_pixels: int = 6, bright_mask=None,
-                   unc: np.ndarray | None = None, sens: np.ndarray | None = None, snr_min: float = 2.0, sens_min: float = 0.5):
+                   unc: np.ndarray | None = None, sens: np.ndarray | None = None, snr_min: float = 2.0, sens_min: float = 0.5,
+                   smooth_px: float = 0.0):
     """Robust threshold + connected components, uncertainty-aware when NASA L2B layers exist.
 
+    The enhancement is optionally smoothed first (smooth_px, Gaussian sigma in pixels).
     A pixel is a candidate only if enh > median + sigma*MAD AND (when given)
     enh / uncertainty >= snr_min AND sensitivity >= sens_min.
     """
+    enh = smooth_enhancement(enh, smooth_px)
     v = enh[np.isfinite(enh)]
     med = np.median(v)
     mad = np.median(np.abs(v - med)) * 1.4826
