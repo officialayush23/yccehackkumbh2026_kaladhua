@@ -66,18 +66,19 @@ Honest reading: in this Oct–Dec window, which is mostly harvest and senescence
     md.append("\n## 5. Methane plumes vs NASA EMIT L2B (Mission C)\n")
     if a.methane:
         m = json.load(open(a.methane))
-        ag = m["agreement_vs_nasa_enhancement"]
-        md.append(f"Evaluation granule `{m['eval_granule']}` (north Gujarat). The CH4 target was calibrated on a different granule. Matched filter ran in {m['matched_filter_seconds']} s on this laptop.\n")
-        md.append(f"- NASA reviewed plume complexes detected: **{m['nasa_plumes_detected']} / {m['nasa_plumes']}**")
-        md.append(f"- SPECTRA plume components outside NASA plumes (false alarms in the granule): **{m['spectra_components_outside_nasa_plumes']}** of {m['spectra_plume_components']}")
-        md.append(f"- Agreement with NASA L2B enhancement over {ag['pixels']:,} px: Pearson r **{ag['pearson_r']:.3f}**, MAE {ag['mae_ppm_m']:.0f} ppm·m, median bias {ag['median_bias_ppm_m']:+.0f} ppm·m\n")
+        ag, ch, ub = m["agreement_vs_nasa_enhancement"], m["chosen_on_calibration"], m["untuned_baseline"]
+        md.append(f"Evaluation granule `{m['eval_granule']}` (north Gujarat, India). Calibration granule `{m['calibration_granule']}`: the CH4 target AND the detection setting were fixed there, then applied unchanged here.\n")
+        md.append(f"- Setting chosen on the calibration granule: Gaussian smoothing {ch['smooth_px']} px, threshold {ch['sigma']}σ (calibration window F1 {ch['mean_window_f1']:.3f})")
+        md.append(f"- NASA reviewed plume complexes detected: **{m['nasa_plumes_detected']} / {m['nasa_plumes']}** (untuned 3σ, no smoothing: {ub['nasa_plumes_detected']} / {m['nasa_plumes']})")
+        md.append(f"- Mean F1 inside NASA plume windows: **{m['mean_window_f1']:.3f}** (untuned: {ub['mean_window_f1']:.3f})")
+        md.append(f"- SPECTRA patches outside NASA plumes in the whole granule: **{m['spectra_components_outside_nasa_plumes']}** (untuned: {ub['false_components']})")
+        md.append(f"- Pixel agreement with NASA L2B enhancement ({ag['pixels']:,} px): Pearson r **{ag['pearson_r']:.3f}**, MAE {ag['mae_ppm_m']:.0f} ppm·m, median bias {ag['median_bias_ppm_m']:+.0f} ppm·m\n")
         md.append("| NASA plume | NASA px | detected | window IoU | precision | recall | F1 |\n|---|---|---|---|---|---|---|")
+        fmt = lambda v: "n/a" if v is None else f"{v:.3f}"  # noqa: E731
         for p in m["per_plume"]:
             if "window_iou" in p:
-                md.append(f"| `{p['plume'][-30:]}` | {p['nasa_pixels']} | {'yes' if p['detected'] else 'no'} | {p['window_iou']:.3f} | {p['window_precision']:.3f} | {p['window_recall']:.3f} | {p['window_f1']:.3f} |")
+                md.append(f"| `{p['plume'][-30:]}` | {p['nasa_pixels']} | {'yes' if p['detected'] else 'no'} | {fmt(p['window_iou'])} | {fmt(p['window_precision'])} | {fmt(p['window_recall'])} | {fmt(p['window_f1'])} |")
         md.append("")
-    else:
-        md.append("_Pending: needs an EMIT L1B granule with an L2B plume complex, plus a separate calibration granule for the CH4 target (see `scripts/make_ch4_target.py`)._\n")
     md.append("\n## Data provenance\n\n" + "\n".join(f"- `{s}`" for s in r["scenes"]) + "\n\nSources: Sentinel-2 L2A via Microsoft Planetary Computer STAC; ESA WorldCover 2021 v200; NASA EMIT via LP DAAC/earthaccess.\n")
     open(a.out, "w").write("\n".join(md))
     print("wrote", a.out)
