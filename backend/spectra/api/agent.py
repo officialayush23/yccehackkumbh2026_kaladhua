@@ -12,11 +12,15 @@ from fastapi.responses import StreamingResponse
 from langgraph.types import Command
 from pydantic import BaseModel
 
+from .. import persist
 from ..agent.graph import build, postgres_checkpointer
+from ..config import settings
 
 router = APIRouter(prefix="/api/investigations", tags=["agent"])
 _graph = None
 _queues: dict[str, asyncio.Queue] = {}
+_reports: dict[str, dict] = {}
+ALGO = {"agriculture": "agri-0.1", "water": "water-0.1", "methane": "ch4-ctmf-0.1"}
 
 
 def graph():
@@ -40,12 +44,25 @@ def _run(inv_id: str, payload, loop: asyncio.AbstractEventLoop):
             for node, upd in chunk.items():
                 if node == "__interrupt__":
                     msg = {"type": "interrupt", "data": [i.value for i in upd]}
+                    persist.update_investigation(inv_id, "awaiting_approval")
                 else:
-                    msg = {"type": "step", "node": node, "log": (upd or {}).get("log", [])}
+                    upd = upd or {}
+                    msg = {"type": "step", "node": node, "log": upd.get("log", [])}
+                    for st in msg["log"]:
+                        persist.log_step(inv_id, st)
+                    if node == "validate_plan":
+                        persist.update_investigation(inv_id, "failed" if upd.get("plan_errors") else "running", upd.get("plan"))
                     if node == "write_report":
-                        msg["report"] = upd.get("report")
+                        rep = upd.get("report") or {}
+                        msg["report"] = rep
+                        _reports[inv_id] = rep
+                        facts = rep.get("facts") or {}
+                        persist.save_results(inv_id, facts.get("results", []), ALGO)
+                        persist.save_report(inv_id, facts, rep.get("narrative", ""), (facts.get("plan") or {}).get("district"), settings.llm_model)
+                        persist.update_investigation(inv_id, "completed")
                 loop.call_soon_threadsafe(q.put_nowait, msg)
     except Exception as e:
+        persist.update_investigation(inv_id, "failed")
         loop.call_soon_threadsafe(q.put_nowait, {"type": "error", "error": str(e)})
     loop.call_soon_threadsafe(q.put_nowait, {"type": "end"})
 
@@ -57,6 +74,7 @@ async def create(t: TaskIn):
     state = {"investigation_id": inv_id, "task": t.task, "approved": t.approved}
     if t.plan:
         state["plan"] = t.plan
+    persist.create_investigation(inv_id, t.task)
     threading.Thread(target=_run, args=(inv_id, state, asyncio.get_running_loop()), daemon=True).start()
     return {"id": inv_id}
 
@@ -83,3 +101,33 @@ async def events(inv_id: str):
                 break
 
     return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@router.get("")
+def recent():
+    return persist.recent_investigations()
+
+
+@router.get("/{inv_id}/report.md")
+def report_md(inv_id: str):
+    from fastapi.responses import PlainTextResponse
+
+    from ..reports import render_markdown
+
+    rep = _reports.get(inv_id)
+    if not rep:
+        raise HTTPException(404, "no report yet")
+    return PlainTextResponse(render_markdown(inv_id, rep), media_type="text/markdown",
+                             headers={"Content-Disposition": f'attachment; filename="SPECTRA_brief_{inv_id[:8]}.md"'})
+
+
+@router.get("/{inv_id}/report.html")
+def report_html(inv_id: str):
+    from fastapi.responses import HTMLResponse
+
+    from ..reports import render_html
+
+    rep = _reports.get(inv_id)
+    if not rep:
+        raise HTTPException(404, "no report yet")
+    return HTMLResponse(render_html(inv_id, rep))
