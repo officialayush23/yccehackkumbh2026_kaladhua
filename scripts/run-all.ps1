@@ -2,6 +2,8 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1
 # Then start the app separately:  cd app; npm run tauri dev
 $ErrorActionPreference = "Stop"
+# PostgreSQL/PostGIS sets these to an old PROJ database that breaks rasterio; use the bundled ones
+foreach ($v in "PROJ_LIB","PROJ_DATA","GDAL_DATA") { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 $root = Split-Path -Parent $PSScriptRoot
 $be = Join-Path $root "backend"
 $py = Join-Path $be ".venv\Scripts\python.exe"

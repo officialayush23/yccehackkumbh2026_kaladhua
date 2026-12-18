@@ -3,6 +3,8 @@
 # Safe to re-run: finished files are skipped and partial downloads resume.
 # Calibration granule (26 May 2026) and evaluation granule (2 Apr 2026, north Gujarat) are different on purpose.
 $ErrorActionPreference = "Stop"
+# PostgreSQL/PostGIS sets these to an old PROJ database that breaks rasterio; use the bundled ones
+foreach ($v in "PROJ_LIB","PROJ_DATA","GDAL_DATA") { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root "backend\.venv\Scripts\python.exe"
 $dir = Join-Path $root "backend\data\ch4"; New-Item -ItemType Directory -Force -Path $dir | Out-Null
