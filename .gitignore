@@ -12,3 +12,5 @@ data/
 *.nc
 *.tif
 .DS_Store
+backend/eval_results.json
+backend/data/
