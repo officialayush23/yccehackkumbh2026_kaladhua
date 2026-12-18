@@ -7,7 +7,8 @@ export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  // never watch the Rust build folder: Windows locks files there while cargo compiles (EBUSY)
+  server: { port: 1420, strictPort: true, watch: { ignored: ["**/src-tauri/**", "**/node_modules/**"] } },
   envPrefix: ["VITE_", "TAURI_"],
   build: { chunkSizeWarningLimit: 6000 },
   resolve: { alias: { "@": resolve(import.meta.dirname, "./src") } },
