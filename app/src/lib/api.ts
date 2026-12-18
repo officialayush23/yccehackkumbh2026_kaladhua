@@ -52,6 +52,7 @@ export type ChatCard =
   | { type: "evaluation"; water?: any; agriculture?: any; lead_time?: any; cloudy_date?: any; methane?: any }
   | { type: "methane"; available: boolean; summary?: Record<string, any> }
   | { type: "error"; message: string }
+  | { type: "intake"; sector: "crops" | "water" | "methane"; monitor: string[]; method: "search" | "location" | "draw" | null; place: string | null; question: string }
 export type ChatAction =
   | { type: "select_scene"; scene_id: string }
   | { type: "set_layer"; layer: string }
@@ -134,6 +135,16 @@ export const api = {
   evaluation: () => j<Record<string, any>>("/api/eval"),
   methaneEvaluation: () => j<Record<string, any>>("/api/eval/methane"),
   runEvaluation: () => j<Record<string, any>>("/api/eval/run", { method: "POST" }),
+  areas: () => j<Area[]>("/api/areas"),
+  evalModels: () => j<Record<string, any>>("/api/eval/models"),
+  addArea: (body: { name: string; bbox: number[]; dates?: number; days?: number }) =>
+    j<{ id: string; job: string; bbox: number[]; name: string; status: string }>("/api/areas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  basemap: () => j<{ tiles: string; source: string; district_bbox: number[]; minzoom: number }>("/api/context/basemap"),
+}
+
+export type Area = {
+  id: string; name: string; bbox: number[]; instrument: string; scene_ids: string[]; dates: string[]; latest: string | null
+  pending?: boolean; job?: string; status?: string; message?: string
 }
 
 export const tileUrl = (sceneId: string, layer: string) => `${API}/tiles/${sceneId}/${layer}/{z}/{x}/{y}.png`

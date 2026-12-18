@@ -79,7 +79,69 @@ function MethaneCard({ m, cons }: { m: any; cons?: any }) {
   )
 }
 
+function Baselines({ r, m, cons }: { r: any; m: any; cons: any }) {
+  const w = r?.confounders_water, g = r?.confounders_agriculture, lt = r?.lead_time, cd = r?.cloudy_date
+  const pct = (x?: number, d = 1) => (x == null ? "–" : `${(Math.floor(x * 10 ** (d + 2)) / 10 ** d).toFixed(d)}%`)
+  const hits = (cons?.runs ?? []).map((q: any) => q.evaluation.plumes_detected) as number[]
+  const rows: { q: string; truth: string; base: string; ours: string; read: string }[] = [
+    { q: "Crops: false alarms on things that are not crops", truth: "ESA WorldCover 2021 cropland (no SPECTRA step reads it)",
+      base: g ? `NDRE below the scene's 10th percentile: ${g.naive_false_positives.toLocaleString()} px off cropland` : "–",
+      ours: g ? `${g.spectra_false_positives.toLocaleString()} px, ${pct(g.fp_reduction)} fewer${cd?.agriculture ? `; ${pct(cd.agriculture.fp_reduction)} on a cloudy date` : ""}` : "–",
+      read: "Strong. Most remaining false alarms are trees and grass that change through the season like crops." },
+    { q: "Water: algae alarms on land", truth: "ESA WorldCover water class",
+      base: w ? `NDCI > 0.2 over the whole photo: ${w.naive_false_positives.toLocaleString()} px not water` : "–",
+      ours: w ? `${w.spectra_false_positives} px, ${pct(w.fp_reduction, 2)} fewer` : "–",
+      read: "Strong for 'is this alarm on water'. The algae level itself is a relative index, not mg/m³." },
+    { q: "Crops: earlier warning than a camera", truth: "the same pixels scored by an RGB-only index (VARI)",
+      base: lt ? `RGB flags ${pct(lt.vari_detected_fraction)} of cropland` : "–",
+      ours: lt ? `red-edge flags ${pct(lt.ndre_detected_fraction)}; lead median ${lt.lead_days_median ?? "–"} d, mean ${lt.lead_days_mean?.toFixed?.(1) ?? "–"} d` : "–",
+      read: "Weak. Red-edge catches more, but is not consistently earlier in an Oct–Dec harvest window with 5–10 day revisits." },
+    { q: "Methane: NASA-confirmed plumes found on an unseen scene", truth: "NASA EMIT L2B plume complexes (human-reviewed)",
+      base: m ? `matched filter alone: ${m.nasa_plumes_detected}/${m.nasa_plumes}; MAPL alone: ${m.mapl_emit?.plumes_detected ?? "–"}/${m.nasa_plumes}` : "–",
+      ours: hits.length ? `consensus ${Math.min(...hits)}/${m?.nasa_plumes}, ${cons.summary.evaluation_false_components.join("–")} false patches` : "–",
+      read: "Weak and small: two test scenes. Every plume is a candidate for a site check." },
+  ]
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-[17px]">What we compare against, and by how much</CardTitle>
+        <CardDescription>Every row is computed from the scenes on this machine by the evaluation scripts. The baseline is the simple method a team without SPECTRA would use; the truth is an independent dataset that SPECTRA's rules never read.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <table className="w-full text-[13px]">
+          <thead><tr className="text-left text-ink-3"><th className="py-1.5 pr-3 font-normal">question</th><th className="pr-3 font-normal">graded against</th><th className="pr-3 font-normal">baseline</th><th className="pr-3 font-normal">SPECTRA</th><th className="font-normal">honest reading</th></tr></thead>
+          <tbody>{rows.map((x) => (
+            <tr key={x.q} className="border-t border-line align-top"><td className="py-2 pr-3 font-medium">{x.q}</td><td className="pr-3 text-ink-2">{x.truth}</td><td className="pr-3 tabular-nums">{x.base}</td><td className="pr-3 font-semibold tabular-nums">{x.ours}</td><td className="text-ink-2">{x.read}</td></tr>
+          ))}</tbody>
+        </table>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Models({ d }: { d: any }) {
+  const rt = d?.retrievals, mm = d?.methane_model
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-[17px]">Why indices first, and where trained models come in</CardTitle>
+        <CardDescription>
+          An index such as NDRE or NDCI measures a known absorption feature directly and needs no training labels, so it cannot overfit. No field labels for crop stress or lake chlorophyll exist for Nagpur.
+          But an index is relative. The models below give physical quantities, each compared with the index it replaces.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2 text-[13px]">
+        <div className="rounded-xl bg-(--soft) p-3"><b>Crops: chlorophyll, leaf water and leaf area (PROSAIL hybrid retrieval).</b> A regressor trained on spectra simulated by the PROSPECT-D + 4SAIL radiative-transfer model, the approach of ESA's Sentinel-2 biophysical processor. Labels come from physics, not from fields we do not have. {rt ? <span className="text-ink-2">Results: see below.</span> : <span className="text-ink-3">Not run on this machine yet.</span>}</div>
+        <div className="rounded-xl bg-(--soft) p-3"><b>Lakes: chlorophyll-a in mg/m³ (MDN, Pahlevan et al. 2020).</b> A mixture density network pretrained on worldwide in-situ samples. Not validated locally: no Nagpur lake samples. {rt?.mdn ? null : <span className="text-ink-3">Not run on this machine yet.</span>}</div>
+        <div className="rounded-xl bg-(--soft) p-3"><b>Methane: a plume segmentation model trained on NASA's human-reviewed EMIT plume masks</b>, tested on regions it never saw, against the matched filter. {mm ? null : <span className="text-ink-3">Results not on this machine yet.</span>}</div>
+        {rt || mm ? <pre className="max-h-[260px] overflow-auto rounded-xl bg-(--soft) p-3 text-[11.5px]">{JSON.stringify({ retrievals: rt?.summary ?? rt, methane_model: mm?.summary ?? mm }, null, 1)}</pre> : null}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function EvaluationPage() {
+  const [models, setModels] = React.useState<any>()
   const [r, setR] = React.useState<any>()
   const [m, setM] = React.useState<any>()
   const [cons, setCons] = React.useState<any>()
@@ -89,6 +151,7 @@ export function EvaluationPage() {
     api.evaluation().then(setR).catch(() => undefined)
     api.methaneEvaluation().then(setM).catch(() => undefined)
     api.methaneAnswer().then((x) => setCons(x.consensus)).catch(() => undefined)
+    api.evalModels().then(setModels).catch(() => undefined)
   }, [])
   const run = async () => { setBusy(true); try { setR(await api.runEvaluation()); setErr(undefined) } catch (e: any) { setErr(e.message) } setBusy(false) }
   const w = r?.confounders_water, g = r?.confounders_agriculture, lt = r?.lead_time
@@ -110,6 +173,8 @@ export function EvaluationPage() {
           </CardContent>
         ) : null}
       </Card>
+      {r ? <Baselines r={r} m={m} cons={cons} /> : null}
+      <Models d={models} />
       <div className="grid grid-cols-1 gap-(--space-grid) lg:grid-cols-2">
         {w ? <Card><CardHeader><CardTitle>Water confounders</CardTitle><CardDescription>Naive: {w.naive_rule} · SPECTRA: {w.spectra_rule}</CardDescription></CardHeader><CardContent><FpTable d={w} /></CardContent></Card> : null}
         {g ? <Card><CardHeader><CardTitle>Agriculture confounders</CardTitle><CardDescription>Naive: {g.naive_rule} · SPECTRA: {g.spectra_rule}</CardDescription></CardHeader><CardContent><FpTable d={g} /><p className="mt-2 text-[12px] text-ink-3">{g.note}</p></CardContent></Card> : null}

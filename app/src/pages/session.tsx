@@ -5,12 +5,14 @@ import { ArrowRightIcon, CrosshairIcon, ListChecksIcon, LoaderIcon, MapPinIcon, 
 import { toast } from "sonner"
 
 import { FloatingAnalyst } from "@/components/analyst"
+import { AreaPicker, MONITOR, type Method } from "@/components/area-picker"
 import { MapView } from "@/components/map-view"
 import { Button } from "@/components/ui/button"
-import { api, type Brief, type ChatAction, type ChatResponse, type CropsAnswer, type CropsField, type Investigation, type Lake, type MethaneAnswer, type PixelResponse, type SeriesResponse, type WaterAnswer } from "@/lib/api"
+import { api, type Area, type Brief, type ChatAction, type ChatResponse, type CropsAnswer, type CropsField, type Investigation, type Lake, type MethaneAnswer, type PixelResponse, type SeriesResponse, type WaterAnswer } from "@/lib/api"
 import { useScenes } from "@/lib/scenes"
 import { SECTORS, persona as findPersona, type Persona, type SectorId } from "@/lib/sectors"
 import { getSession, renameSession, saveState, type SessionRow } from "@/lib/sessions"
+import { listWatch, squareAround, type WatchItem } from "@/lib/watch"
 import { Inspector } from "@/pages/workspace"
 
 const SEV_COLOR = { healthy: "#2E7D32", watch: "#FDD835", moderate: "#F57C00", severe: "#C62828" } as const
@@ -332,6 +334,18 @@ export function SessionPage() {
   const [taskBump, setTaskBump] = React.useState(0)
   const [editTitle, setEditTitle] = React.useState(false)
   const mapRef = React.useRef<maplibregl.Map | undefined>(undefined)
+  const [areas, setAreas] = React.useState<Area[]>([])
+  const [areaId, setAreaId] = React.useState<string>()
+  const [picker, setPicker] = React.useState<{ method?: Method; monitor?: string[]; place?: string }>()
+  const [proposal, setProposal] = React.useState<number[]>()
+  const [drawing, setDrawing] = React.useState(false)
+  const [watch, setWatch] = React.useState<WatchItem[]>([])
+
+  // analysis areas on disk; poll while one is downloading
+  const loadAreas = React.useCallback(() => api.areas().then(setAreas).catch(() => {}), [])
+  React.useEffect(() => { loadAreas() }, [loadAreas])
+  const downloading = areas.some((a) => a.pending && ["queued", "running"].includes(a.status ?? ""))
+  React.useEffect(() => { if (!downloading) return; const t = setInterval(loadAreas, 5000); return () => clearInterval(t) }, [downloading, loadAreas])
 
   React.useEffect(() => {
     setRow(undefined); setErr(undefined)
@@ -340,23 +354,27 @@ export function SessionPage() {
       const st = r.state ?? {}
       if (st.scene_id) setSceneId(st.scene_id)
       setLayer(st.layer ?? SECTORS[r.sector].layers[0].id)
-      setPoint(st.point); setLake(st.lake)
+      setPoint(st.point); setLake(st.lake); setAreaId((st as any).area_id)
     }).catch((e) => setErr(e.message))
   }, [id])
 
   const sector = row?.sector
   const S = sector ? SECTORS[sector] : undefined
   const p = sector ? findPersona(sector, row?.persona ?? undefined) ?? S!.personas[0] : undefined
-  const pool = React.useMemo(() => scenes.filter((s) => (sector === "methane" ? s.instrument !== "Sentinel-2" : s.instrument === "Sentinel-2"))
-    .sort((a, b) => a.acquired.localeCompare(b.acquired)), [scenes, sector])
+  React.useEffect(() => { if (sector) listWatch(sector).then(setWatch).catch(() => {}) }, [sector, areas.length])
+  // the areas this sector can use: Sentinel-2 grids for crops and water, EMIT scenes for methane
+  const myAreas = React.useMemo(() => areas.filter((a) => (sector === "methane" ? a.instrument !== "Sentinel-2" : a.instrument === "Sentinel-2" || a.pending)), [areas, sector])
+  const area = myAreas.find((a) => a.id === areaId && !a.pending) ?? myAreas.find((a) => !a.pending)
+  const pool = React.useMemo(() => scenes.filter((s) => (area ? area.scene_ids.includes(s.scene_id) : sector === "methane" ? s.instrument !== "Sentinel-2" : s.instrument === "Sentinel-2"))
+    .sort((a, b) => a.acquired.localeCompare(b.acquired)), [scenes, sector, area?.id, area?.scene_ids.length])
   const scene = pool.find((s) => s.scene_id === sceneId) ?? pool.at(-1)
 
   // remember where the person is in this session
   React.useEffect(() => {
     if (!row) return
-    const t = setTimeout(() => saveState(row.id, { scene_id: scene?.scene_id, layer, point, lake }), 600)
+    const t = setTimeout(() => saveState(row.id, { ...row.state, scene_id: scene?.scene_id, layer, point, lake, area_id: area?.id } as any), 600)
     return () => clearTimeout(t)
-  }, [row?.id, scene?.scene_id, layer, point?.[0], point?.[1], lake])
+  }, [row?.id, scene?.scene_id, layer, point?.[0], point?.[1], lake, area?.id])
 
   // the answers for this role
   React.useEffect(() => {
@@ -370,6 +388,23 @@ export function SessionPage() {
 
   const fly = (lon: number, lat: number, zoom = 15) => mapRef.current?.flyTo({ center: [lon, lat], zoom, duration: 900 })
 
+  // open on the whole district, then glide to this session's field, lake or area
+  const framed = React.useRef<string | undefined>(undefined)
+  React.useEffect(() => {
+    if (!row || !area || framed.current === row.id) return
+    framed.current = row.id
+    const st = row.state ?? {}
+    const lk = st.lake && water?.lakes.find((l) => l.name === st.lake)
+    const t = setTimeout(() => {
+      const m = mapRef.current
+      if (!m) return
+      if (st.point) m.flyTo({ center: st.point, zoom: 15, duration: 2200 })
+      else if (lk) m.flyTo({ center: [lk.lon, lk.lat], zoom: 14.5, duration: 2200 })
+      else m.fitBounds(area.bbox as [number, number, number, number], { padding: 40, duration: 2200 })
+    }, 900)
+    return () => clearTimeout(t)
+  }, [row?.id, area?.id])
+
   const inspect = async (lon: number, lat: number, sid?: string) => {
     const s = sid ?? scene?.scene_id
     if (!s) return
@@ -382,8 +417,11 @@ export function SessionPage() {
 
   const onMapClick = (lon: number, lat: number) => {
     const bb = scene?.bbox
+    if (picker) { setProposal(squareAround(lon, lat, 6)); return }
     if (bb && (lon < bb[0] || lon > bb[2] || lat < bb[1] || lat > bb[3])) {
-      toast("That spot is outside the satellite photo. Click inside the blue dashed box.")
+      const other = myAreas.find((a) => !a.pending && lon >= a.bbox[0] && lon <= a.bbox[2] && lat >= a.bbox[1] && lat <= a.bbox[3])
+      if (other) { setAreaId(other.id); setSceneId(undefined); return }
+      toast("SPECTRA has no analysis for this spot yet.", { action: { label: "Watch this place", onClick: () => { setPicker({ method: "click" }); setProposal(squareAround(lon, lat, 6)) } } })
       return
     }
     if (p?.pointScale && sector === "crops") { setPoint([lon, lat]); return }
@@ -435,6 +473,33 @@ export function SessionPage() {
       <div className={`grid min-h-[640px] gap-(--space-grid) ${inspector ? "grid-cols-[minmax(380px,0.85fr)_minmax(0,1.2fr)_420px]" : "grid-cols-[minmax(400px,0.85fr)_minmax(0,1.3fr)]"}`} style={{ height: "calc(100vh - 190px)" }}>
         {/* answers for this role */}
         <div className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-card px-4 py-3">
+            <MapPinIcon className="size-4 text-ink-3" />
+            <select value={area?.id ?? ""} onChange={(e) => { setAreaId(e.target.value); setSceneId(undefined); const a = myAreas.find((x) => x.id === e.target.value); if (a) mapRef.current?.fitBounds(a.bbox as [number, number, number, number], { padding: 40, duration: 800 }) }}
+              className="h-8 min-w-0 flex-1 rounded-full bg-(--soft) px-3 text-[13px] outline-none">
+              {myAreas.filter((a) => !a.pending).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.dates.length} pass{a.dates.length === 1 ? "" : "es"}</option>)}
+            </select>
+            <Button size="sm" variant="outline" onClick={() => setPicker(picker ? undefined : {})}>{picker ? "Close" : "Add a place"}</Button>
+            {myAreas.filter((a) => a.pending).map((a) => (
+              <span key={a.id} className="flex w-full items-center gap-2 text-[12px] text-ink-2">
+                {["queued", "running"].includes(a.status ?? "") ? <LoaderIcon className="size-3.5 animate-spin" /> : null}
+                <b className="font-medium">{a.name}</b> {a.status === "failed" ? `could not be downloaded: ${a.message}` : `downloading: ${a.message ?? a.status}`}
+              </span>
+            ))}
+            {watch.length ? (
+              <div className="flex w-full flex-wrap gap-1.5 pt-1">
+                {watch.slice(0, 8).map((w) => (
+                  <button key={w.id} title={`Watching: ${w.monitor.map((m) => MONITOR[w.sector].find((x) => x.id === m)?.label ?? m).join(", ")}`}
+                    onClick={() => { mapRef.current?.fitBounds(w.bbox as [number, number, number, number], { padding: 40, duration: 800 }); if (w.area_id && myAreas.some((a) => a.id === w.area_id && !a.pending)) { setAreaId(w.area_id); setSceneId(undefined) } }}
+                    className="h-7 rounded-full bg-(--soft) px-3 text-[12px] text-ink-2 hover:text-foreground">{w.name}</button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          {picker && row ? (
+            <AreaPicker key={JSON.stringify(picker)} sector={row.sector} sessionId={row.id} initial={picker} proposal={proposal} setProposal={setProposal} drawing={drawing} setDrawing={setDrawing}
+              onAdded={(id) => { setPicker(undefined); setAreaId(id); loadAreas() }} onClose={() => setPicker(undefined)} />
+          ) : null}
           {loading && !crops && !water && !methane ? <Card title="Reading the satellite data…"><span className="text-[13px] text-ink-3">First answers on a new date take a few seconds.</span></Card> : null}
           {sector === "crops" && p.pointScale && !point ? (
             <Card kicker="Step 1" title={<span className="flex items-center gap-2"><CrosshairIcon className="size-4" />Click your field on the map</span>}>
@@ -468,7 +533,9 @@ export function SessionPage() {
             {sector !== "methane" ? <button onClick={() => setLayer("rgb")} className={`h-8 rounded-full px-3.5 text-[12.5px] ${layer === "rgb" ? "bg-foreground text-background" : "bg-card text-ink-2"}`}>Photo only</button> : null}
           </div>
           <div className="relative min-h-0 flex-1">
-            <MapView scene={scene} layer={baseLayer} overlay={overlay} overlayOpacity={0.8} onPick={onMapClick} marker={point ?? px?.pixel_center} mapRef={mapRef} />
+            <MapView scene={scene} layer={baseLayer} overlay={overlay} overlayOpacity={0.8} onPick={onMapClick} marker={point ?? px?.pixel_center} mapRef={mapRef}
+              areas={myAreas} activeArea={area?.id} onAreaClick={(a) => { if (!a.pending && a.id !== area?.id) { setAreaId(a.id); setSceneId(undefined) } }}
+              drawing={drawing} onDrawn={(b) => { setProposal(b.map((v) => +v.toFixed(4))); setDrawing(false) }} proposal={proposal} clickZoom={picker ? 0 : 14} />
             <div className="pointer-events-none absolute bottom-3 left-3 max-w-[440px] rounded-2xl bg-card/95 px-4 py-2.5 text-[12.5px] shadow">
               <b>{lyr?.label ?? "True colour"}</b>{scene ? ` · ${fmtDate(scene.acquired)}` : ""}<br /><span className="text-ink-2">{lyr?.meaning ?? "What a camera sees."}</span>
               <br /><span className="text-ink-3">{p.pointScale ? `Click your ${sector === "crops" ? "field" : "lake"} to set it; ` : ""}inside the blue dashed box is the satellite photo.</span>
@@ -497,6 +564,7 @@ export function SessionPage() {
         onFly={fly}
         onOpenBrief={(b) => { setBrief(b); setInspector(true); setTab("brief") }}
         onTask={() => setTaskBump((n) => n + 1)}
+        onIntake={(x) => { setProposal(undefined); setDrawing(false); setPicker({ method: x.method, monitor: x.monitor, place: x.place }) }}
       />
     </div>
   )

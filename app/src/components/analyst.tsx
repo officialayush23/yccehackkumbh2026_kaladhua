@@ -3,6 +3,8 @@ import { ArrowUpIcon, GripHorizontalIcon, MinusIcon, SparklesIcon } from "lucide
 import { api, type Brief, type ChatAction, type ChatCard, type ChatResponse } from "@/lib/api"
 import { sessionMessages } from "@/lib/sessions"
 import { CardView, RunView } from "@/pages/workspace"
+import { IntakeCard } from "@/components/intake-card"
+import type { Method } from "@/components/area-picker"
 
 type Msg = { role: "user" | "agent"; text: string; cards?: ChatCard[]; intent?: string; router?: string; ms?: number; runId?: string }
 
@@ -17,6 +19,8 @@ type Props = {
   onOpenBrief: (b: Brief) => void
   /** a background task was started from the chat */
   onTask: (id: string) => void
+  /** the person answered the "where and what to watch" form */
+  onIntake?: (x: { method?: Method; monitor: string[]; place?: string }) => void
 }
 
 const STORE = "spectra.analyst.box"
@@ -25,7 +29,7 @@ const STORE = "spectra.analyst.box"
  * The analyst floats above every screen of a session: drag it by its bar, resize it from the corner, fold it to a pill.
  * Investigations it starts run as background tasks, so the person keeps working while they run.
  */
-export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, onFly, onOpenBrief, onTask }: Props) {
+export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, onFly, onOpenBrief, onTask, onIntake }: Props) {
   const [open, setOpen] = React.useState(true)
   const [box, setBox] = React.useState(() => {
     try { return JSON.parse(localStorage.getItem(STORE) ?? "") as { x: number; y: number; w: number; h: number } } catch { /* first time */ }
@@ -113,7 +117,7 @@ export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, 
         {msgs.map((m, i) => (
           <div key={i} className={`flex flex-col gap-2 ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div className={`max-w-[94%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed ${m.role === "user" ? "bg-foreground text-background" : "bg-(--soft)"}`}>{m.text}</div>
-            {m.cards?.filter((c) => c.type !== "context").map((c, j) => <div key={j} className="w-full"><CardView c={c} onScene={onScene} onFly={onFly} onOpenBrief={onOpenBrief} /></div>)}
+            {m.cards?.filter((c) => c.type !== "context").map((c, j) => <div key={j} className="w-full">{c.type === "intake" ? (onIntake ? <IntakeCard c={c} onSubmit={onIntake} /> : null) : <CardView c={c} onScene={onScene} onFly={onFly} onOpenBrief={onOpenBrief} />}</div>)}
             {m.runId ? <div className="w-full"><RunView id={m.runId} onBrief={() => {}} /></div> : null}
             {m.role === "agent" && m.intent ? <span className="text-[10.5px] text-ink-3">{m.intent} · {m.router === "llm" ? "DeepSeek router" : "rule router"}{m.ms ? ` · ${(m.ms / 1000).toFixed(1)} s` : ""}</span> : null}
           </div>

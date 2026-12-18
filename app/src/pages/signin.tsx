@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { supabase } from "@/lib/supabase"
 import { SECTOR_LIST } from "@/lib/sectors"
+import { DemoProfiles } from "@/components/demo-profiles"
 
 export function SignInPage() {
   const [mode, setMode] = React.useState<"in" | "up">("in")
@@ -53,7 +54,7 @@ export function SignInPage() {
         </div>
         <span className="text-[12px] opacity-50">HackKumbh 2026 · SDG-01 Orbital Planet Health Monitor</span>
       </section>
-      <section className="flex items-center justify-center p-10">
+      <section className="flex flex-col items-center justify-center gap-6 p-10">
         <form onSubmit={submit} className="flex w-full max-w-[380px] flex-col gap-4">
           <h2 className="text-[24px] font-semibold">{mode === "in" ? "Sign in" : "Create your account"}</h2>
           {mode === "up" ? (
@@ -67,6 +68,7 @@ export function SignInPage() {
             {mode === "in" ? "New here? Create an account" : "Already have an account? Sign in"}
           </button>
         </form>
+          <div className="w-full max-w-[380px]"><DemoProfiles /></div>
       </section>
     </div>
   )

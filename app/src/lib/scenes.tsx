@@ -25,7 +25,12 @@ export function SceneProvider({ children }: { children: React.ReactNode }) {
       setScenes(s)
       setOnline(true)
       setError(undefined)
-      setSceneId((cur) => (cur && s.some((x) => x.scene_id === cur) ? cur : s[0]?.scene_id))
+      // default: the newest date of the area with the most dates (the main study area), not whichever area was added last
+      const key = (x: SceneSummary) => `${x.instrument}|${x.bbox.map((v) => v.toFixed(3)).join(",")}`
+      const n = new Map<string, number>()
+      s.forEach((x) => n.set(key(x), (n.get(key(x)) ?? 0) + 1))
+      const main = s.find((x) => n.get(key(x)) === Math.max(...n.values()))
+      setSceneId((cur) => (cur && s.some((x) => x.scene_id === cur) ? cur : main?.scene_id ?? s[0]?.scene_id))
     } catch (e) {
       setOnline(false)
       setError(String(e))

@@ -250,12 +250,12 @@ export function ExplorePage() {
           <div className={`grid min-h-[520px] flex-1 gap-2 ${split ? "grid-cols-2" : "grid-cols-1"}`}>
             {split ? (
               <div className="relative">
-                <MapView scene={scene} layer="rgb" onPick={pick} marker={px?.pixel_center} mapRef={left} syncWith={right} />
+                <MapView start="scene" scene={scene} layer="rgb" onPick={pick} marker={px?.pixel_center} mapRef={left} syncWith={right} />
                 <span className="absolute top-3 left-3 rounded-full bg-card/90 px-3 py-1 text-[12px]">What a camera sees (RGB)</span>
               </div>
             ) : null}
             <div className="relative">
-              <MapView scene={scene} layer={layer} onPick={pick} marker={px?.pixel_center} mapRef={right} syncWith={split ? left : undefined} />
+              <MapView start="scene" scene={scene} layer={layer} onPick={pick} marker={px?.pixel_center} mapRef={right} syncWith={split ? left : undefined} />
               <button onClick={() => right.current?.fitBounds(scene.bbox as [number, number, number, number], { padding: 24, duration: 600 })}
                 className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-card/90 px-3 py-1 text-left text-[12px] hover:bg-card">
                 <CrosshairIcon className="size-3.5" />Click inside the blue dashed box (the satellite photo, about {(scene.shape[1] * (scene.instrument === "Sentinel-2" ? 0.02 : 0.06)).toFixed(0)} × {(scene.shape[0] * (scene.instrument === "Sentinel-2" ? 0.02 : 0.06)).toFixed(0)} km) · {LABELS[layer] ?? layer} · zoom to photo
