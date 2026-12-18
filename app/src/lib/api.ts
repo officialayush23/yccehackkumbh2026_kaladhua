@@ -1,34 +1,57 @@
-export const API = (import.meta.env.VITE_SPECTRA_API as string) || "http://127.0.0.1:8765";
+export const API = (import.meta.env.VITE_SPECTRA_API as string) || "http://127.0.0.1:8765"
 
 export type SceneSummary = {
-  scene_id: string; product: string; instrument: string; granule_id: string;
-  acquired: string; bbox: number[]; layers: string[]; shape: number[]; units: string;
-};
+  scene_id: string; product: string; instrument: string; granule_id: string
+  acquired: string; bbox: number[]; layers: string[]; shape: number[]; units: string
+}
+
+export type Classification = { class: string; reasons: string[]; features: Record<string, number | null> }
 
 export type PixelResponse = {
-  scene_id: string; granule_id: string; acquired: string; row: number; col: number;
-  pixel_center: [number, number]; units: string; wavelengths: number[]; values: (number | null)[];
-  masked_bands: number; quality_flag: number | null;
-  classification?: { class: string; reasons: string[]; features: Record<string, number> };
-  agriculture?: Record<string, number>; water?: Record<string, number | string>;
-  compare?: { scene_id: string; acquired: string; values: (number | null)[] };
-  latency_ms: { read: number; total_server: number };
-};
-
-export async function listScenes(): Promise<SceneSummary[]> {
-  const r = await fetch(`${API}/api/scenes`);
-  if (!r.ok) throw new Error(`scenes: ${r.status}`);
-  return r.json();
+  scene_id: string; granule_id: string; acquired: string; row: number; col: number
+  pixel_center: [number, number]; units: string; wavelengths: number[]; values: (number | null)[]
+  masked_bands: number; quality_flag: number | null
+  classification?: Classification
+  agriculture?: Record<string, number | null>
+  water?: Record<string, number | string | null>
+  reference_match?: { reference: string; sam_rad: number }[]
+  compare?: { scene_id: string; acquired: string; values: (number | null)[] }
+  latency_ms: { read: number; total_server: number }
 }
 
-export async function pixel(sceneId: string, lon: number, lat: number, compare?: string, signal?: AbortSignal) {
-  const q = new URLSearchParams({ scene_id: sceneId, lon: String(lon), lat: String(lat) });
-  if (compare) q.set("compare", compare);
-  const t0 = performance.now();
-  const r = await fetch(`${API}/api/spectra/pixel?${q}`, { signal });
-  if (!r.ok) throw new Error((await r.json()).detail ?? r.statusText);
-  const body = (await r.json()) as PixelResponse;
-  return { body, networkMs: performance.now() - t0 };
+export type References = { wavelengths: number[]; references: Record<string, { values: (number | null)[]; p25?: (number | null)[]; p75?: (number | null)[]; n_pixels?: number; source: string }> }
+
+export type IngestJob = { id: string; status: string; message: string; scenes: string[]; request: Record<string, unknown> }
+
+async function j<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(`${API}${path}`, init)
+  if (!r.ok) {
+    let detail = r.statusText
+    try { detail = (await r.json()).detail ?? detail } catch { /* not json */ }
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail))
+  }
+  return r.json() as Promise<T>
 }
 
-export const tileUrl = (sceneId: string, layer: string) => `${API}/tiles/${sceneId}/${layer}/{z}/{x}/{y}.png`;
+export const api = {
+  health: () => j<{ ok: boolean; peak_rss_mb: number }>("/health"),
+  scenes: () => j<SceneSummary[]>("/api/scenes"),
+  references: (id: string) => j<References>(`/api/scenes/${id}/references`),
+  pixel: (sceneId: string, lon: number, lat: number, compare?: string, signal?: AbortSignal) => {
+    const q = new URLSearchParams({ scene_id: sceneId, lon: String(lon), lat: String(lat) })
+    if (compare) q.set("compare", compare)
+    return j<PixelResponse>(`/api/spectra/pixel?${q}`, { signal })
+  },
+  ingest: (body: Record<string, unknown>) => j<IngestJob>("/api/ingest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  jobs: () => j<IngestJob[]>("/api/ingest"),
+  disk: () => j<{ data_dir: string; used_mb: number; free_gb: number; scenes: number }>("/api/ingest/disk/usage"),
+  investigations: () => j<{ id: string; task: string; status: string; mission: string | null; created_at: string; narrative: string | null }[]>("/api/investigations"),
+  startInvestigation: (task: string, plan?: unknown) => j<{ id: string }>("/api/investigations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task, plan }) }),
+  approve: (id: string, ok: boolean) => j<{ ok: boolean }>(`/api/investigations/${id}/approve?approved=${ok}`, { method: "POST" }),
+  evaluation: () => j<Record<string, any>>("/api/eval"),
+  runEvaluation: () => j<Record<string, any>>("/api/eval/run", { method: "POST" }),
+}
+
+export const tileUrl = (sceneId: string, layer: string) => `${API}/tiles/${sceneId}/${layer}/{z}/{x}/{y}.png`
+export const eventsUrl = (id: string) => `${API}/api/investigations/${id}/events`
+export const reportUrl = (id: string, fmt: "md" | "html") => `${API}/api/investigations/${id}/report.${fmt}`
