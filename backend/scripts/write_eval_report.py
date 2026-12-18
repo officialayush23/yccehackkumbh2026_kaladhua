@@ -101,14 +101,29 @@ SPECTRA flags zero cloud or shadow pixels on this date: the SCL quality mask rem
             if "window_iou" in p:
                 md.append(f"| `{p['plume'][-30:]}` | {p['nasa_pixels']} | {'yes' if p['detected'] else 'no'} | {fmt(p['window_iou'])} | {fmt(p['window_precision'])} | {fmt(p['window_recall'])} | {fmt(p['window_f1'])} |")
         md.append("")
-        if m.get("mapl_emit"):
-            mp = m["mapl_emit"]; mag = mp["agreement_vs_nasa_enhancement"]
+        def mapl_section(mp, label, n_plumes):
+            st = mp["raw_output_stats_unitless"]; r = mp["exploratory_pearson_r"]
+            f = lambda v: "n/a" if v is None else f"{v:.3f}"  # noqa: E731
             secs = f", {mp['inference_seconds']:.0f} s inference" if mp.get("inference_seconds") else ""
-            md.append(f"**Deep-learning comparison: {mp.get('model', 'MAPL-EMIT')}**{secs}. Pretrained weights, no retraining. Same NASA plumes, same scoring:\n")
-            md.append("| detector | NASA plumes hit | plume F1 | mean window F1 | patches outside NASA plumes | r vs NASA enhancement |\n|---|---|---|---|---|")
-            md.append(f"| SPECTRA matched filter (calibrated) | {m['nasa_plumes_detected']} / {m['nasa_plumes']} | {m.get('object_f1', 0):.3f} | {m['mean_window_f1']:.3f} | {m['spectra_components_outside_nasa_plumes']} | {ag['pearson_r']:.3f} |")
-            md.append(f"| MAPL-EMIT | {mp['plumes_detected']} / {m['nasa_plumes']} | {mp.get('object_f1', 0):.3f} | {mp['mean_window_f1']:.3f} | {mp['false_components']} | {mag['pearson_r']:.3f} |")
-            md.append("\nCaution: in this run MAPL-EMIT's enhancement output spans roughly 0 to 0.4 while NASA L2B spans about ±900 ppm·m, so the two are probably on different scales and the correlation above may not be a fair comparison. MAPL vetted no plumes on this granule (its candidate stage proposed some, all were rejected). We have not yet confirmed that our MAPL inputs match what the model expects; treat this row as unverified, not as evidence that MAPL fails.\n")
+            md.append(f"**{label}** · {mp['model']}{secs}. Grid check: MAPL arrays, L1B GLT grid and NASA L2B share shape and affine (max difference {mp['grid_check']['max_affine_diff']:.1e}).\n")
+            md.append("| stage | count |\n|---|---|")
+            md.append(f"| MAPL candidates (tile slots with plume probability > 0.4 over ≥ 100 px) | {mp['candidates'] if mp['candidates'] is not None else 'n/a'} |")
+            md.append(f"| MAPL plumes after clustering (≥ 6 agreeing candidates) | {mp['predicted_plumes']} |")
+            md.append(f"| of those, overlapping a NASA plume complex | {mp['components'] - mp['false_components']} |")
+            md.append(f"| NASA plume complexes hit | {mp['plumes_detected']} / {n_plumes} |\n")
+            md.append("Raw MAPL output (unitless; not converted to ppm·m because its scale is unverified): "
+                      f"median inside NASA plumes {st['inside_nasa_plumes'].get('p50', float('nan')):.3g}, "
+                      f"99th percentile elsewhere {st['outside_nasa_plumes'].get('p99', float('nan')):.3g}. "
+                      f"Exploratory Pearson r with NASA enhancement: whole swath {f(r['whole_swath'])}, inside NASA plume windows {f(r['inside_nasa_plume_windows'])}.\n")
+
+        if m.get("mapl_emit"):
+            md.append("### Second detector: MAPL-EMIT (pretrained, not retrained or tuned by us)\n")
+            md.append("MAPL's enhancement output is the model's predicted plume concentration: about 0 away from plumes, so it is a different quantity from NASA's matched-filter enhancement (noisy, about ±900 ppm·m). A whole-swath correlation is therefore only exploratory, and no MAE or bias is reported for MAPL. The comparison that counts is plume-level: NASA plume complexes hit and MAPL plumes outside them. Spectral vetting in MAPL adds metadata but removes nothing, so zero plumes means no candidate cluster formed.\n")
+            mapl_section(m["mapl_emit"], "Held-out evaluation granule", m["nasa_plumes"])
+            if m.get("mapl_emit_calibration_granule"):
+                mc = m["mapl_emit_calibration_granule"]
+                mapl_section(mc, "Calibration granule (reported separately; SPECTRA's settings were chosen here)", len(mc["per_plume"]))
+            md.append("Open question: MAPL's own vetting code treats this output as ppm·m (background threshold 30), yet inside NASA plumes it reads about 1–4 on these granules where NASA reads about 350–500 ppm·m. Until that is explained (input scaling, model version, or a different convention), MAPL results here are unverified and are not used to support or contradict SPECTRA.\n")
     md.append("\n## Data provenance\n\n" + "\n".join(f"- `{s}`" for s in r["scenes"]) + "\n\nSources: Sentinel-2 L2A via Microsoft Planetary Computer STAC; ESA WorldCover 2021 v200; NASA EMIT via LP DAAC/earthaccess.\n")
     open(a.out, "w", encoding="utf-8").write("\n".join(md))
     print("wrote", a.out)
