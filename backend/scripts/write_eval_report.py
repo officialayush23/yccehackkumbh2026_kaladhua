@@ -68,8 +68,9 @@ Honest reading: in this Oct–Dec window, which is mostly harvest and senescence
         m = json.load(open(a.methane))
         ag, ch, ub = m["agreement_vs_nasa_enhancement"], m["chosen_on_calibration"], m["untuned_baseline"]
         md.append(f"Evaluation granule `{m['eval_granule']}` (north Gujarat, India). Calibration granule `{m['calibration_granule']}`: the CH4 target AND the detection setting were fixed there, then applied unchanged here.\n")
-        md.append(f"- Setting chosen on the calibration granule: Gaussian smoothing {ch['smooth_px']} px, threshold {ch['sigma']}σ (calibration window F1 {ch['mean_window_f1']:.3f})")
+        md.append(f"- Setting chosen on the calibration granule: Gaussian smoothing {ch['smooth_px']} px, threshold {ch['sigma']}σ (calibration plume F1 {ch.get('object_f1', 0):.3f}, window F1 {ch['mean_window_f1']:.3f})")
         md.append(f"- NASA reviewed plume complexes detected: **{m['nasa_plumes_detected']} / {m['nasa_plumes']}** (untuned 3σ, no smoothing: {ub['nasa_plumes_detected']} / {m['nasa_plumes']})")
+        md.append(f"- Plume-level F1 over the whole granule (hits vs false patches): **{m.get('object_f1', 0):.3f}** (untuned: {ub.get('object_f1', 0):.3f})")
         md.append(f"- Mean F1 inside NASA plume windows: **{m['mean_window_f1']:.3f}** (untuned: {ub['mean_window_f1']:.3f})")
         md.append(f"- SPECTRA patches outside NASA plumes in the whole granule: **{m['spectra_components_outside_nasa_plumes']}** (untuned: {ub['false_components']})")
         md.append(f"- Pixel agreement with NASA L2B enhancement ({ag['pixels']:,} px): Pearson r **{ag['pearson_r']:.3f}**, MAE {ag['mae_ppm_m']:.0f} ppm·m, median bias {ag['median_bias_ppm_m']:+.0f} ppm·m\n")
@@ -83,9 +84,9 @@ Honest reading: in this Oct–Dec window, which is mostly harvest and senescence
             mp = m["mapl_emit"]; mag = mp["agreement_vs_nasa_enhancement"]
             secs = f", {mp['inference_seconds']:.0f} s on this laptop" if mp.get("inference_seconds") else ""
             md.append(f"**Deep-learning comparison: MAPL-EMIT** (Google Research + NASA JPL vision transformer, pretrained weights, run locally{secs}). Same NASA plumes, same scoring:\n")
-            md.append("| detector | NASA plumes hit | mean window F1 | patches outside NASA plumes | r vs NASA enhancement |\n|---|---|---|---|---|")
-            md.append(f"| SPECTRA matched filter (calibrated) | {m['nasa_plumes_detected']} / {m['nasa_plumes']} | {m['mean_window_f1']:.3f} | {m['spectra_components_outside_nasa_plumes']} | {ag['pearson_r']:.3f} |")
-            md.append(f"| MAPL-EMIT | {mp['plumes_detected']} / {m['nasa_plumes']} | {mp['mean_window_f1']:.3f} | {mp['false_components']} | {mag['pearson_r']:.3f} |")
+            md.append("| detector | NASA plumes hit | plume F1 | mean window F1 | patches outside NASA plumes | r vs NASA enhancement |\n|---|---|---|---|---|")
+            md.append(f"| SPECTRA matched filter (calibrated) | {m['nasa_plumes_detected']} / {m['nasa_plumes']} | {m.get('object_f1', 0):.3f} | {m['mean_window_f1']:.3f} | {m['spectra_components_outside_nasa_plumes']} | {ag['pearson_r']:.3f} |")
+            md.append(f"| MAPL-EMIT | {mp['plumes_detected']} / {m['nasa_plumes']} | {mp.get('object_f1', 0):.3f} | {mp['mean_window_f1']:.3f} | {mp['false_components']} | {mag['pearson_r']:.3f} |")
             md.append("\nMAPL-EMIT patches outside NASA's hand-annotated plumes are not automatically false: the paper reports it finds about 1.5x as many plausible plumes as human analysts. SPECTRA uses MAPL as an independent second detector; agreement between the two raises confidence in a plume.\n")
     md.append("\n## Data provenance\n\n" + "\n".join(f"- `{s}`" for s in r["scenes"]) + "\n\nSources: Sentinel-2 L2A via Microsoft Planetary Computer STAC; ESA WorldCover 2021 v200; NASA EMIT via LP DAAC/earthaccess.\n")
     open(a.out, "w").write("\n".join(md))

@@ -27,8 +27,8 @@ from rasterio.warp import reproject
 
 from spectra.science.methane import ALGO_VERSION, iou_f1, run_swath, segment_plumes
 
-SMOOTH = [0.0, 1.0, 1.5, 2.0]
-SIGMA = [2.0, 2.5, 3.0, 3.5, 4.0, 5.0]
+SMOOTH = [0.0, 1.0, 1.5, 2.0, 3.0]
+SIGMA = [2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 8.0]
 
 
 def ortho_enhancement(l1b: str, enh_tif: str):
@@ -85,8 +85,17 @@ def score(ours, refs, sigma, smooth, pad):
                     **{f"window_{k}": (None if isinstance(v, float) and np.isnan(v) else v) for k, v in m.items()}})
     false = sum(1 for p in plumes if not any_ref[labels == p["id"]].any())
     f1s = [p.get("window_f1") or 0.0 for p in per if "window_f1" in p]
-    return {"per_plume": per, "plumes_detected": sum(1 for p in per if p.get("detected")), "components": len(plumes),
-            "false_components": false, "mean_window_f1": float(np.mean(f1s)) if f1s else 0.0, "threshold": thr}
+    hit = sum(1 for p in per if p.get("detected"))
+    return {"per_plume": per, "plumes_detected": hit, "components": len(plumes),
+            "false_components": false, "mean_window_f1": float(np.mean(f1s)) if f1s else 0.0, "threshold": thr,
+            "object_f1": object_f1(hit, len(refs), len(plumes) - false, len(plumes))}
+
+
+def object_f1(plumes_hit, n_plumes, true_components, n_components):
+    """Plume-level F1 over the whole granule: recall = NASA plumes hit, precision = our patches that touch one."""
+    r = plumes_hit / n_plumes if n_plumes else 0.0
+    p = true_components / n_components if n_components else 0.0
+    return 2 * p * r / (p + r) if p + r else 0.0
 
 
 def score_labels(labels, refs, pad):
@@ -122,6 +131,7 @@ def mapl_result(prefix, refs, ref_enh, pad):
     enh[enh <= -9000] = np.nan
     secs = Path(f"{prefix}_seconds.txt")
     out = score_labels(labels, refs, pad)
+    out["object_f1"] = object_f1(out["plumes_detected"], len(refs), out["components"] - out["false_components"], out["components"])
     out.update({"model": "MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, run locally",
                 "inference_seconds": float(secs.read_text().replace(",", "")) if secs.exists() else None,
                 "agreement_vs_nasa_enhancement": agreement(enh, ref_enh)})
@@ -155,11 +165,13 @@ def main():
     for smooth, sigma in itertools.product(SMOOTH, SIGMA):
         s = score(c_ours, c_refs, sigma, smooth, a.pad_px)
         # rank: F1 inside NASA plume windows, then fewer false patches
-        sweep.append({"smooth_px": smooth, "sigma": sigma, "mean_window_f1": s["mean_window_f1"],
+        sweep.append({"smooth_px": smooth, "sigma": sigma, "object_f1": s["object_f1"], "mean_window_f1": s["mean_window_f1"],
                       "plumes_detected": s["plumes_detected"], "false_components": s["false_components"]})
-    best = max(sweep, key=lambda d: (d["mean_window_f1"], -d["false_components"]))
+    # rank: whole-granule plume F1 (hits AND false alarms), then pixel F1 inside NASA plume windows
+    best = max(sweep, key=lambda d: (d["object_f1"], d["mean_window_f1"]))
     print(f"calibration: best smoothing {best['smooth_px']} px, threshold {best['sigma']}σ "
-          f"(window F1 {best['mean_window_f1']:.3f} on the calibration granule)")
+          f"(plume F1 {best['object_f1']:.3f}, window F1 {best['mean_window_f1']:.3f}, "
+          f"{best['false_components']} false patches on the calibration granule)")
 
     e_ours, e_ref, e_grid, t_mf = ortho_enhancement(a.l1b, a.enh)
     e_refs = plume_masks(a.plm, e_grid, e_ours.shape)
@@ -170,9 +182,10 @@ def main():
         "matched_filter_seconds": t_mf, "chosen_on_calibration": best,
         "nasa_plumes": len(a.plm), "nasa_plumes_detected": fixed["plumes_detected"],
         "spectra_plume_components": fixed["components"], "spectra_components_outside_nasa_plumes": fixed["false_components"],
-        "mean_window_f1": fixed["mean_window_f1"], "per_plume": fixed["per_plume"], "threshold": fixed["threshold"],
+        "mean_window_f1": fixed["mean_window_f1"], "object_f1": fixed["object_f1"], "per_plume": fixed["per_plume"], "threshold": fixed["threshold"],
         "untuned_baseline": {"setting": "no smoothing, 3σ", "nasa_plumes_detected": raw["plumes_detected"],
-                             "false_components": raw["false_components"], "mean_window_f1": raw["mean_window_f1"]},
+                             "false_components": raw["false_components"], "mean_window_f1": raw["mean_window_f1"],
+                             "object_f1": raw["object_f1"]},
         "agreement_vs_nasa_enhancement": agreement(e_ours, e_ref),
         "calibration_sweep": sweep,
     }
