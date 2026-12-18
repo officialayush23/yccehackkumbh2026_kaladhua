@@ -6,8 +6,6 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root "backend\.venv\Scripts\python.exe"
 $dir = Join-Path $root "backend\data\ch4"; New-Item -ItemType Directory -Force -Path $dir | Out-Null
-$token = ((Get-Content (Join-Path $root "backend\.env")) | Where-Object { $_ -match '^EARTHDATA_TOKEN=' }) -replace '^EARTHDATA_TOKEN=', ''
-if (-not $token) { throw "EARTHDATA_TOKEN missing in backend\.env" }
 
 # make sure the engine has every dependency (h5py was missing in earlier setups)
 & $py -m pip install -q -r (Join-Path $root "backend\requirements.txt")
@@ -22,19 +20,16 @@ $files = @(
   "EMITL1BRAD.001/EMIT_L1B_RAD_001_20260526T075740_2614605_007/EMIT_L1B_RAD_001_20260526T075740_2614605_007.nc",
   "EMITL1BRAD.001/EMIT_L1B_RAD_001_20260402T045251_2609203_002/EMIT_L1B_RAD_001_20260402T045251_2609203_002.nc"
 )
+Push-Location (Join-Path $root "backend")
 foreach ($f in $files) {
   $name = $f.Split("/")[-1]
   $out = Join-Path $dir $name
   if (Test-Path "$out.done") { continue }
-  $ok = $false
-  for ($i = 1; $i -le 20 -and -not $ok; $i++) {
-    Write-Host "downloading $name (attempt $i)"
-    curl.exe -L -C - --retry 5 --retry-delay 5 --retry-all-errors --speed-limit 20000 --speed-time 60 -o $out -H "Authorization: Bearer $token" "$base/$f"
-    if ($LASTEXITCODE -eq 0) { $ok = $true } else { Start-Sleep -Seconds 5 }
-  }
-  if (-not $ok) { throw "download did not finish: $name (re-run this script to resume)" }
-  New-Item "$out.done" -ItemType File | Out-Null
+  # 16 parallel resumable ranges: a single connection to NASA's bucket is often throttled
+  & $py -m scripts.fast_download "$base/$f" $out --parts 16
+  if ($LASTEXITCODE -ne 0) { Pop-Location; throw "download did not finish: $name (re-run this script to resume)" }
 }
+Pop-Location
 
 Push-Location (Join-Path $root "backend")
 try {
