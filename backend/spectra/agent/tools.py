@@ -1,0 +1,178 @@
+"""Deterministic tools the agent may call. All numbers come from here.
+
+Tools work on scenes already in the pixel store, and read them in row blocks so
+memory stays bounded. Remote discovery only lists granules; downloads need human
+approval (see graph.approval_gate).
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from ..science import confounders as cf
+from ..science.spectral import band, nd
+from ..store import cache
+
+BLOCK = 128
+
+
+def _overlaps(a, b):
+    return not (a[2] < b[0] or a[0] > b[2] or a[3] < b[1] or a[1] > b[3])
+
+
+def discover_scenes(bbox, date_start, date_end, remote: bool = False) -> dict:
+    local = [
+        m.__dict__ | {"source": "local"}
+        for m in cache.list()
+        if m.bbox and _overlaps(m.bbox, bbox) and (not m.acquired or date_start <= m.acquired[:10] <= date_end)
+    ]
+    remote_hits = []
+    if remote:
+        try:
+            from ..ingest.emit import login, search
+
+            login()
+            for sn in ("EMITL2ARFL", "EMITL1BRAD", "EMITL2BCH4PLM"):
+                for g in search(sn, tuple(bbox), date_start, date_end, limit=10):
+                    remote_hits.append({"short_name": sn, "granule": g["umm"]["GranuleUR"], "size_mb": g.size()})
+        except Exception as e:  # discovery failure is reported, not hidden
+            remote_hits.append({"error": str(e)})
+    keep = ("scene_id", "product", "granule_id", "acquired", "bbox", "layers", "units")
+    return {"local": [{k: s[k] for k in keep} for s in local], "remote": remote_hits}
+
+
+def _iter_blocks(scene_id: str, stride: int = 2):
+    sc = cache.get(scene_id)
+    rows = sc.cube.shape[0]
+    for r0 in range(0, rows, BLOCK):
+        blk = np.asarray(sc.cube[r0 : r0 + BLOCK : stride, ::stride, :], dtype=np.float32)
+        yield r0, blk, sc
+
+
+def check_scene_quality(scene_id: str) -> dict:
+    sc = cache.get(scene_id)
+    total = valid = cloud = 0
+    for _, blk, _ in _iter_blocks(scene_id, stride=4):
+        finite = np.isfinite(blk).any(-1)
+        total += finite.size
+        valid += int(finite.sum())
+    if sc.mask is not None:
+        m = np.asarray(sc.mask[::4, ::4])
+        cloud = int(((m & (cf.Q_CLOUD | cf.Q_DILATED | cf.Q_CIRRUS)) > 0).sum())
+    return {
+        "scene_id": scene_id,
+        "valid_fraction": round(valid / max(total, 1), 3),
+        "cloud_fraction": round(cloud / max(valid, 1), 3) if sc.mask is not None else None,
+        "usable": valid / max(total, 1) > 0.2,
+    }
+
+
+def run_agriculture(scene_id: str, ndre_stress: float = 0.25) -> dict:
+    """Single-date screen: vegetated pixels with low red-edge chlorophyll response.
+    Multi-date baselines (robust z) run in compare_dates when >1 scene exists."""
+    wl = cache.get(scene_id).meta.wavelengths
+    veg = flagged = 0
+    hot = []
+    for r0, blk, sc in _iter_blocks(scene_id):
+        ndvi = nd(band(blk, wl, 860), band(blk, wl, 665))
+        ndre = nd(band(blk, wl, 790), band(blk, wl, 720))
+        v = ndvi > 0.3
+        f = v & (ndre < ndre_stress)
+        veg += int(v.sum())
+        flagged += int(f.sum())
+        for rr, cc in zip(*np.where(f)):
+            if len(hot) < 200:
+                hot.append(sc.rc_to_lonlat(r0 + rr * 2, cc * 2) + (float(ndre[rr, cc]),))
+    return {"engine": "agriculture", "scene_id": scene_id, "vegetated_px": veg, "flagged_px": flagged,
+            "flagged_fraction": round(flagged / max(veg, 1), 4), "ndre_threshold": ndre_stress, "samples": hot[:50]}
+
+
+def run_water(scene_id: str) -> dict:
+    wl = cache.get(scene_id).meta.wavelengths
+    n = 0
+    vals = []
+    hot = []
+    for r0, blk, sc in _iter_blocks(scene_id):
+        mndwi = nd(band(blk, wl, 560), band(blk, wl, 1610))
+        w = mndwi > 0
+        ndci = nd(band(blk, wl, 705), band(blk, wl, 665))
+        n += int(w.sum())
+        vals.append(ndci[w])
+        for rr, cc in zip(*np.where(w & (ndci > 0.2))):
+            if len(hot) < 200:
+                hot.append(sc.rc_to_lonlat(r0 + rr * 2, cc * 2) + (float(ndci[rr, cc]),))
+    v = np.concatenate(vals) if vals else np.array([])
+    v = v[np.isfinite(v)]
+    return {"engine": "water", "scene_id": scene_id, "water_px": n,
+            "ndci_p50": float(np.median(v)) if v.size else None, "ndci_p95": float(np.percentile(v, 95)) if v.size else None,
+            "bloom_risk_px": int((v > 0.2).sum()), "samples": hot[:50], "calibration": "uncalibrated-relative"}
+
+
+def run_methane(scene_id: str) -> dict:
+    """Uses a precomputed enhancement layer (ch4.npy) from science.methane.run_swath."""
+    from ..config import settings
+    from ..science.methane import segment_plumes
+
+    p = settings.scenes_dir / scene_id / "ch4.npy"
+    if not p.exists():
+        return {"engine": "methane", "scene_id": scene_id, "status": "no_enhancement_layer",
+                "hint": "run scripts/run_methane.py on the L1B granule"}
+    enh = np.load(p, mmap_mode="r")
+    _, plumes, stats = segment_plumes(np.asarray(enh))
+    sc = cache.get(scene_id)
+    for pl in plumes:
+        pl["centroid_lonlat"] = sc.rc_to_lonlat(int(pl["centroid_rc"][0]), int(pl["centroid_rc"][1]))
+    return {"engine": "methane", "scene_id": scene_id, "plumes": plumes, "threshold": stats, "units": "ppm·m"}
+
+
+def check_confounders(scene_id: str, mission: str, n: int = 3000, seed: int = 0) -> dict:
+    """Naive single-band flag vs SPECTRA on a random pixel sample, per class."""
+    sc = cache.get(scene_id)
+    wl = sc.meta.wavelengths
+    rng = np.random.default_rng(seed)
+    rows, cols, _ = sc.cube.shape
+    rr, cc = rng.integers(0, rows, n), rng.integers(0, cols, n)
+    stats: dict[str, dict] = {}
+    for r, c in zip(rr, cc):
+        s = sc.spectrum(int(r), int(c))
+        q = int(sc.mask[r, c]) if sc.mask is not None else None
+        k = cf.classify(s, wl, q)["class"]
+        if k == "nodata":
+            continue
+        d = stats.setdefault(k, {"n": 0, "naive_flagged": 0, "spectra_flagged": 0})
+        d["n"] += 1
+        naive = cf.naive_threshold_flag(s, wl, mission)
+        d["naive_flagged"] += int(naive)
+        d["spectra_flagged"] += int(naive and not cf.is_confounder(k, mission))
+    conf = [k for k in stats if cf.is_confounder(k, mission)]
+    nf = sum(stats[k]["naive_flagged"] for k in conf)
+    sf = sum(stats[k]["spectra_flagged"] for k in conf)
+    return {"mission": mission, "scene_id": scene_id, "per_class": stats,
+            "confounder_false_positives": {"naive": nf, "spectra": sf,
+                                           "reduction": round(1 - sf / nf, 3) if nf else None}}
+
+
+def compare_dates(scene_ids: list[str]) -> dict:
+    if len(scene_ids) < 2:
+        return {"status": "single_date", "note": "need >=2 scenes of the same area"}
+    metas = sorted((cache.get(s).meta for s in scene_ids), key=lambda m: m.acquired)
+    out = []
+    for m in metas:
+        wl = m.wavelengths
+        vals = []
+        for _, blk, _ in _iter_blocks(m.scene_id, stride=4):
+            vals.append(nd(band(blk, wl, 790), band(blk, wl, 720)).ravel())
+        v = np.concatenate(vals)
+        v = v[np.isfinite(v)]
+        out.append({"scene_id": m.scene_id, "acquired": m.acquired, "ndre_median": float(np.median(v)) if v.size else None})
+    return {"series": out, "delta_ndre": (out[-1]["ndre_median"] or 0) - (out[0]["ndre_median"] or 0)}
+
+
+REGISTRY = {
+    "discover_scenes": discover_scenes,
+    "check_scene_quality": check_scene_quality,
+    "run_agriculture": run_agriculture,
+    "run_water": run_water,
+    "run_methane": run_methane,
+    "check_confounders": check_confounders,
+    "compare_dates": compare_dates,
+}
