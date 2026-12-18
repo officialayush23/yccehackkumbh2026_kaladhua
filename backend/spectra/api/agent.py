@@ -22,6 +22,7 @@ _graph = None
 # its own offset, so a reconnect, a second tab or the stream opened after the
 # approval step never loses or steals messages.
 _events: dict[str, list[dict]] = {}
+_restore_lock = threading.Lock()
 _reports: dict[str, dict] = {}
 ALGO = {"agriculture": "agri-0.1", "water": "water-0.1", "methane": "ch4-ctmf-0.1"}
 
@@ -75,6 +76,38 @@ def _run(inv_id: str, payload):
     log.append({"type": "end", "final": not interrupted})
 
 
+def _restore(inv_id: str) -> bool:
+    """Rebuild an investigation's event log from its Postgres checkpoint after an
+    engine restart. Paused for approval: replay up to the approval question.
+    Finished: replay with the report. Cut off mid-run by the restart: resume it."""
+    with _restore_lock:
+        if inv_id in _events:
+            return True
+        try:
+            snap = graph().get_state({"configurable": {"thread_id": inv_id}})
+        except Exception:
+            return False
+        v = snap.values or {}
+        if not v:
+            return False
+        log: list[dict] = [{"type": "step", "node": "restored", "log": v.get("log", [])}]
+        waiting = [i.value for t in (snap.tasks or ()) for i in (getattr(t, "interrupts", None) or ())]
+        _events[inv_id] = log
+        if waiting:
+            log.append({"type": "interrupt", "data": waiting})
+            log.append({"type": "end", "final": False})
+        elif v.get("report"):
+            _reports[inv_id] = v["report"]
+            log.append({"type": "step", "node": "write_report", "log": [], "report": v["report"]})
+            log.append({"type": "end", "final": True})
+        elif snap.next:
+            # None as input resumes the graph from its last saved step
+            threading.Thread(target=_run, args=(inv_id, None), daemon=True).start()
+        else:
+            log.append({"type": "end", "final": True})
+        return True
+
+
 @router.post("")
 async def create(t: TaskIn):
     inv_id = str(uuid.uuid4())
@@ -89,7 +122,7 @@ async def create(t: TaskIn):
 
 @router.post("/{inv_id}/approve")
 async def approve(inv_id: str, approved: bool = True):
-    if inv_id not in _events:
+    if inv_id not in _events and not await asyncio.to_thread(_restore, inv_id):
         raise HTTPException(404)
     threading.Thread(target=_run, args=(inv_id, Command(resume=approved)), daemon=True).start()
     return {"ok": True}
@@ -100,8 +133,8 @@ async def events(inv_id: str, request: Request, since: int = 0):
     """Replay messages from `since`, then follow live ones. The stream closes
     after an `end` message that nothing has followed yet: either the final end,
     or the pause for approval (open a new stream with `since` after approving)."""
-    if inv_id not in _events:
-        raise HTTPException(404, "investigation not known to this engine (it may have restarted)")
+    if inv_id not in _events and not await asyncio.to_thread(_restore, inv_id):
+        raise HTTPException(404, "no such investigation")
     log = _events[inv_id]
 
     async def gen():
@@ -136,6 +169,8 @@ def report_md(inv_id: str):
 
     from ..reports import render_markdown
 
+    if inv_id not in _reports:
+        _restore(inv_id)
     rep = _reports.get(inv_id)
     if not rep:
         raise HTTPException(404, "no report yet")
@@ -149,6 +184,8 @@ def report_html(inv_id: str):
 
     from ..reports import render_html
 
+    if inv_id not in _reports:
+        _restore(inv_id)
     rep = _reports.get(inv_id)
     if not rep:
         raise HTTPException(404, "no report yet")

@@ -2,7 +2,7 @@
 
 Newest first. Each entry: what was asked, what was done, what is left. See `docs/HANDOFF.md` for the overall state.
 
-## 19 Dec 2026, 02:15 IST: baseline vs our model in the UI; investigation continues after approval
+## 19 Dec 2026, 02:15 IST: baseline vs our model in the UI; investigation continues after approval and after an engine restart
 
 Asked: state plainly in the UI what the baseline is and what our model shows; fix the investigation stopping after the approval step.
 
@@ -14,7 +14,9 @@ Asked: state plainly in the UI what the baseline is and what our model shows; fi
 | 4 | Investigation stream: the engine keeps every message per investigation; each stream replays from `?since=`, so the stream opened after Approve, a reconnect or a second tab never loses or steals messages. The client reconnects up to 8 times from its last message | `spectra/api/agent.py`, `followInvestigation` in `lib/api.ts`, `pages/investigate.tsx`, `RunView` in `pages/workspace.tsx` | done: API test and browser test, brief shown 54 s after Approve |
 | 5 | District brief was cut off mid-sentence (reasoning tokens used up the 2,048-token cap). Cap raised to 6,000, retried with less reasoning if still cut, and marked incomplete if so | `spectra/agent/llm.py` | done: brief 109 to 1,586 characters |
 
-Left: investigations started before an engine restart cannot be followed (in-memory log; the stored report in Supabase is still listed). Open-Meteo wind licence question still open.
+| 6 | Investigations survive an engine restart: the event log is rebuilt from the LangGraph checkpoint in Supabase Postgres. Paused runs show the approval question again and can be approved; finished runs replay with their report (report.md and .html work again); runs cut off mid-way resume from their last saved step | `_restore` in `spectra/api/agent.py` | done: restarted the engine with a run waiting for approval, approved it after the restart, brief 1,855 characters; a finished run's report.md served after restart |
+
+Decision (user, 19 Dec): keep Open-Meteo as the ERA5 wind source for emission rates. Open source is not a requirement, so its non-commercial licence is fine for this project.
 
 ## 19 Dec 2026, 01:50 IST: round-2 fixes, status
 
