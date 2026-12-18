@@ -88,7 +88,12 @@ export function ExplorePage() {
 
   const traces: Trace[] = React.useMemo(() => {
     if (!px) return []
-    const t: Trace[] = [{ name: `pixel ${px.acquired?.slice(0, 10)}`, y: px.values, color: "#0066B3", width: 2.4 }]
+    const u = px.uncertainty
+    const band = u ? {
+      lo: px.values.map((v, i) => (v === null || u[i] === null ? null : v - (u[i] as number))),
+      hi: px.values.map((v, i) => (v === null || u[i] === null ? null : v + (u[i] as number))),
+    } : undefined
+    const t: Trace[] = [{ name: `pixel ${px.acquired?.slice(0, 10)}${u ? " ±1σ" : ""}`, y: px.values, color: "#0066B3", width: 2.4, band }]
     if (px.compare?.values) t.push({ name: `same pixel ${px.compare.acquired?.slice(0, 10)}`, y: px.compare.values, color: "#E69500", dash: "dot" })
     for (const r of showRefs) {
       const ref = refs?.references[r]
@@ -189,6 +194,16 @@ export function ExplorePage() {
                       )
                     })}
                   </div>
+                </div>
+              ) : null}
+              {px.uncertainty_source ? <span className="text-[12px] text-ink-3">Shaded band: {px.uncertainty_source}.</span> : null}
+              {px.methane ? (
+                <div className="grid grid-cols-2 gap-3 rounded-2xl p-4" style={{ background: "var(--m-ch4-bg)" }}>
+                  <div className="flex flex-col"><span className="text-[12px]" style={{ color: "var(--m-ch4)" }}>SPECTRA CH₄ enhancement</span>
+                    <span className="text-[22px] font-light tabular-nums">{px.methane.ch4 ?? "–"} <span className="text-[13px]">ppm·m</span></span></div>
+                  <div className="flex flex-col"><span className="text-[12px]" style={{ color: "var(--m-ch4)" }}>NASA L2B reference</span>
+                    <span className="text-[22px] font-light tabular-nums">{px.methane.ch4_ref ?? "–"}{px.methane.ch4_unc != null ? ` ± ${px.methane.ch4_unc}` : ""} <span className="text-[13px]">ppm·m</span></span>
+                    <span className="text-[11.5px] text-ink-3">sensitivity {px.methane.ch4_sens ?? "–"}</span></div>
                 </div>
               ) : null}
               <Features title="Crop-stress features" data={px.agriculture} />

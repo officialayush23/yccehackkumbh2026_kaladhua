@@ -11,6 +11,8 @@ export type PixelResponse = {
   scene_id: string; granule_id: string; acquired: string; row: number; col: number
   pixel_center: [number, number]; units: string; wavelengths: number[]; values: (number | null)[]
   masked_bands: number; quality_flag: number | null
+  uncertainty?: (number | null)[] | null; uncertainty_source?: string | null
+  methane?: Record<string, number | string | null>
   classification?: Classification
   agriculture?: Record<string, number | null>
   water?: Record<string, number | string | null>
