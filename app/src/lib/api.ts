@@ -21,6 +21,18 @@ export type PixelResponse = {
   latency_ms: { read: number; total_server: number }
 }
 
+export type SeriesRow = {
+  scene_id: string; date: string; quality: string | null
+  ndvi: number | null; ndre: number | null; ndmi: number | null; ndci: number | null; mndwi: number | null; vari: number | null
+  z_ndre: number | null; z_vari: number | null; severity: string; rgb_severity: string
+  delta?: Record<string, number | null>; delta_vs?: string
+}
+export type SeriesResponse = {
+  lon: number; lat: number; series: SeriesRow[]; latency_ms: number
+  temporal_differencing: { dates_used: number; max_ndvi: number; amplitude: number; active_vegetation: boolean; verdict: string } | null
+  lead_time: { spectral_onset: string | null; rgb_onset: string | null; days_earlier_than_rgb: number | null; note: string | null } | null
+}
+
 export type References = { wavelengths: number[]; references: Record<string, { values: (number | null)[]; p25?: (number | null)[]; p75?: (number | null)[]; n_pixels?: number; source: string }> }
 
 export type IngestJob = { id: string; status: string; message: string; scenes: string[]; request: Record<string, unknown> }
@@ -44,6 +56,8 @@ export const api = {
     if (compare) q.set("compare", compare)
     return j<PixelResponse>(`/api/spectra/pixel?${q}`, { signal })
   },
+  series: (lon: number, lat: number, instrument = "Sentinel-2") =>
+    j<SeriesResponse>(`/api/spectra/series?${new URLSearchParams({ lon: String(lon), lat: String(lat), instrument })}`),
   ingest: (body: Record<string, unknown>) => j<IngestJob>("/api/ingest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   jobs: () => j<IngestJob[]>("/api/ingest"),
   disk: () => j<{ data_dir: string; used_mb: number; free_gb: number; scenes: number }>("/api/ingest/disk/usage"),
@@ -55,5 +69,6 @@ export const api = {
 }
 
 export const tileUrl = (sceneId: string, layer: string) => `${API}/tiles/${sceneId}/${layer}/{z}/{x}/{y}.png`
+export const briefUrl = (sceneId: string, fmt: "md" | "html") => `${API}/api/brief/${sceneId}.${fmt}`
 export const eventsUrl = (id: string) => `${API}/api/investigations/${id}/events`
 export const reportUrl = (id: string, fmt: "md" | "html") => `${API}/api/investigations/${id}/report.${fmt}`

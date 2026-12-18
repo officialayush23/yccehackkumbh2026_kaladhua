@@ -1,15 +1,17 @@
 import * as React from "react"
 import type maplibregl from "maplibre-gl"
-import { Columns2Icon, CrosshairIcon, SquareIcon } from "lucide-react"
+import { Columns2Icon, CrosshairIcon, FileTextIcon, SquareIcon } from "lucide-react"
 
 import { MapView } from "@/components/map-view"
 import { SpectrumChart, type Trace } from "@/components/spectrum-chart"
+import { TemporalPanel } from "@/components/temporal-panel"
+import { DocFrame } from "@/components/doc-frame"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { api, type PixelResponse, type References } from "@/lib/api"
+import { api, briefUrl, type PixelResponse, type References, type SeriesResponse } from "@/lib/api"
 import { sceneLabel, useScenes } from "@/lib/scenes"
 
 const CLASS_STYLE: Record<string, { variant: any; label: string }> = {
@@ -58,13 +60,15 @@ export function ExplorePage() {
   const [ms, setMs] = React.useState<number>()
   const [err, setErr] = React.useState<string>()
   const [refs, setRefs] = React.useState<References>()
+  const [series, setSeries] = React.useState<SeriesResponse>()
+  const [showBrief, setShowBrief] = React.useState(false)
   const [showRefs, setShowRefs] = React.useState<string[]>([])
   const ctrl = React.useRef<AbortController | undefined>(undefined)
   const left = React.useRef<maplibregl.Map | undefined>(undefined)
   const right = React.useRef<maplibregl.Map | undefined>(undefined)
 
   React.useEffect(() => {
-    setPx(undefined); setRefs(undefined)
+    setPx(undefined); setRefs(undefined); setSeries(undefined)
     if (scene) api.references(scene.scene_id).then(setRefs).catch(() => setRefs(undefined))
     if (scene && !scene.layers.includes(layer)) setLayer("rgb")
   }, [scene?.scene_id])
@@ -81,6 +85,9 @@ export function ExplorePage() {
       requestAnimationFrame(() => requestAnimationFrame(() => setMs(performance.now() - t0))) // includes chart paint
       const top = r.reference_match?.[0]?.reference
       if (top) setShowRefs([top])
+      // temporal change loads after the curve, so it never slows the <500 ms click-to-curve path
+      setSeries(undefined)
+      api.series(lon, lat).then((s) => setSeries(s.series.length > 1 ? s : undefined)).catch(() => setSeries(undefined))
     } catch (e: any) {
       if (e.name !== "AbortError") setErr(e.message)
     }
@@ -117,11 +124,18 @@ export function ExplorePage() {
 
   return (
     <div className="grid grid-cols-1 gap-(--space-grid) xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      {showBrief ? <DocFrame url={briefUrl(scene.scene_id, "html")} title={`District brief · ${sceneLabel(scene)}`} onClose={() => setShowBrief(false)} /> : null}
       <Card className="min-h-[640px]">
         <CardHeader>
           <CardTitle className="text-[17px]">{sceneLabel(scene)}</CardTitle>
           <CardDescription className="font-mono text-[11.5px]">{scene.granule_id} · {scene.shape.join(" × ")} · {scene.units}</CardDescription>
           <CardAction className="flex items-center gap-2">
+            {scene.instrument === "Sentinel-2" ? (
+              <button onClick={() => setShowBrief(true)}
+                className="flex h-8 items-center gap-1.5 rounded-full bg-(--soft) px-3 text-[12.5px] text-ink-2 hover:text-foreground">
+                <FileTextIcon className="size-3.5" />District brief
+              </button>
+            ) : null}
             <ToggleGroup value={[split ? "split" : "single"]} onValueChange={(v) => setSplit(v[0] === "split")}>
               <ToggleGroupItem value="single" aria-label="Single map"><SquareIcon /></ToggleGroupItem>
               <ToggleGroupItem value="split" aria-label="RGB vs spectral side by side"><Columns2Icon /></ToggleGroupItem>
@@ -206,6 +220,7 @@ export function ExplorePage() {
                     <span className="text-[11.5px] text-ink-3">sensitivity {px.methane.ch4_sens ?? "–"}</span></div>
                 </div>
               ) : null}
+              {series ? <TemporalPanel data={series} current={px.acquired?.slice(0, 10)} /> : null}
               <Features title="Crop-stress features" data={px.agriculture} />
               <Features title="Water-quality features" data={px.water as any} />
               <div className="text-[11.5px] text-ink-3 tabular-nums">
