@@ -1,20 +1,48 @@
+use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::Mutex;
 
-/// Optional local backend. In the cloud demo the UI talks to VITE_SPECTRA_API
-/// and nothing is spawned. Locally, set SPECTRA_BACKEND_CMD, e.g.
-///   SPECTRA_BACKEND_CMD="python -m spectra.api.main"  (run from backend/)
-/// The packaged build can point this at a PyInstaller sidecar binary instead.
+/// SPECTRA runs fully on this computer: the Tauri shell starts the local Python
+/// engine (FastAPI + science + LangGraph) and stops it on exit. Only the LLM
+/// planner/report calls leave the machine.
+///
+/// Resolution order for the engine command:
+///   1. SPECTRA_BACKEND_CMD (e.g. "C:\\...\\python.exe -m uvicorn spectra.api.main:app --port 8765")
+///   2. backend/.venv python (created by scripts/setup-windows.ps1)
+///   3. "python" on PATH
+/// SPECTRA_BACKEND_DIR overrides the working directory (defaults to ../../backend in dev).
 struct Backend(Mutex<Option<Child>>);
 
+fn backend_dir() -> PathBuf {
+    if let Ok(d) = std::env::var("SPECTRA_BACKEND_DIR") {
+        return PathBuf::from(d);
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("backend")
+}
+
 fn spawn_backend() -> Option<Child> {
-    let cmd = std::env::var("SPECTRA_BACKEND_CMD").ok()?;
-    let mut parts = cmd.split_whitespace();
-    let prog = parts.next()?;
+    if std::env::var("SPECTRA_NO_BACKEND").is_ok() {
+        return None;
+    }
+    // already running (e.g. started by hand)? don't start a second one
+    if std::net::TcpStream::connect("127.0.0.1:8765").is_ok() {
+        return None;
+    }
+    let dir = backend_dir();
+    let (prog, args): (String, Vec<String>) = if let Ok(cmd) = std::env::var("SPECTRA_BACKEND_CMD") {
+        let mut it = cmd.split_whitespace().map(String::from);
+        (it.next()?, it.collect())
+    } else {
+        let venv = if cfg!(windows) { dir.join(".venv").join("Scripts").join("python.exe") } else { dir.join(".venv").join("bin").join("python") };
+        let py = if venv.exists() { venv.to_string_lossy().to_string() } else { "python".to_string() };
+        (py, ["-m", "uvicorn", "spectra.api.main:app", "--host", "127.0.0.1", "--port", "8765", "--workers", "1"].iter().map(|s| s.to_string()).collect())
+    };
     let mut c = Command::new(prog);
-    c.args(parts);
-    if let Ok(dir) = std::env::var("SPECTRA_BACKEND_DIR") {
-        c.current_dir(dir);
+    c.args(args).current_dir(dir);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     c.spawn().ok()
 }
