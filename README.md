@@ -1,0 +1,13 @@
+# SPECTRA
+
+Hyperspectral and multispectral Earth intelligence for Indian districts: crop stress, water quality and methane super-emitters, computed from real NASA EMIT and ESA Sentinel-2 cubes.
+
+HackKumbh 2026 · SDG-01 Orbital Planet Health Monitor · YCCE Nagpur
+
+- `app/` is the Tauri v2 desktop shell with the React + MapLibre UI
+- `backend/` holds the FastAPI service, the science engines and the LangGraph agent
+- `supabase/` holds the database migrations
+- `eval/` holds the evaluation harness, which produces `EVAL_REPORT.md`
+- `docs/` holds the plan and architecture
+
+See [docs/PLAN.md](docs/PLAN.md).
