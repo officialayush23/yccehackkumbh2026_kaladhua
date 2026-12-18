@@ -15,6 +15,8 @@ $base = "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected"
 $files = @(
   "EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260402T045251_005394/EMIT_L2B_CH4PLM_002_20260402T045251_005394.tif",
   "EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260402T045251_005395/EMIT_L2B_CH4PLM_002_20260402T045251_005395.tif",
+  "EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260526T075740_005727/EMIT_L2B_CH4PLM_002_20260526T075740_005727.tif",
+  "EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260526T075740_005728/EMIT_L2B_CH4PLM_002_20260526T075740_005728.tif",
   "EMITL2BCH4ENH.002/EMIT_L2B_CH4ENH_002_20260402T045251_2609203_002/EMIT_L2B_CH4ENH_002_20260402T045251_2609203_002.tif",
   "EMITL2BCH4ENH.002/EMIT_L2B_CH4ENH_002_20260526T075740_2614605_007/EMIT_L2B_CH4ENH_002_20260526T075740_2614605_007.tif",
   "EMITL1BRAD.001/EMIT_L1B_RAD_001_20260526T075740_2614605_007/EMIT_L1B_RAD_001_20260526T075740_2614605_007.nc",
@@ -33,11 +35,18 @@ Pop-Location
 
 Push-Location (Join-Path $root "backend")
 try {
+  # the CH4 target changed? then cached matched-filter maps are stale
+  if (-not (Test-Path "data\ch4_unit_absorption.npy")) { Remove-Item "data\ch4\*.spectra_ch4.npy" -ErrorAction SilentlyContinue }
+  if (-not (Test-Path "data\ch4_unit_absorption.npy")) {
   & $py -m scripts.make_ch4_target --empirical --l1b "data\ch4\EMIT_L1B_RAD_001_20260526T075740_2614605_007.nc" --l2b "data\ch4\EMIT_L2B_CH4ENH_002_20260526T075740_2614605_007.tif"
   if ($LASTEXITCODE -ne 0) { throw "CH4 target calibration failed" }
-  & $py -m scripts.eval_methane --l1b "data\ch4\EMIT_L1B_RAD_001_20260402T045251_2609203_002.nc" --enh "data\ch4\EMIT_L2B_CH4ENH_002_20260402T045251_2609203_002.tif" --plm "data\ch4\EMIT_L2B_CH4PLM_002_20260402T045251_005394.tif" "data\ch4\EMIT_L2B_CH4PLM_002_20260402T045251_005395.tif" --out "data\methane_eval.json"
+  }
+  & $py -m scripts.eval_methane `
+    --calib-l1b "data\ch4\EMIT_L1B_RAD_001_20260526T075740_2614605_007.nc" --calib-enh "data\ch4\EMIT_L2B_CH4ENH_002_20260526T075740_2614605_007.tif" `
+    --calib-plm "data\ch4\EMIT_L2B_CH4PLM_002_20260526T075740_005727.tif" "data\ch4\EMIT_L2B_CH4PLM_002_20260526T075740_005728.tif" `
+    --l1b "data\ch4\EMIT_L1B_RAD_001_20260402T045251_2609203_002.nc" --enh "data\ch4\EMIT_L2B_CH4ENH_002_20260402T045251_2609203_002.tif" `
+    --plm "data\ch4\EMIT_L2B_CH4PLM_002_20260402T045251_005394.tif" "data\ch4\EMIT_L2B_CH4PLM_002_20260402T045251_005395.tif" `
+    --out "data\methane_eval.json"
   if ($LASTEXITCODE -ne 0) { throw "methane evaluation failed" }
-  & $py -m scripts.write_eval_report --methane "data\methane_eval.json"
-  if ($LASTEXITCODE -ne 0) { throw "report generation failed" }
 } finally { Pop-Location }
-Write-Host "Methane results written to EVAL_REPORT.md section 5"
+Write-Host "Methane results in backend\data\methane_eval.json"
