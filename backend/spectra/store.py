@@ -60,8 +60,16 @@ class Scene:
         self.mask = np.load(mask_path, mmap_mode="r") if mask_path.exists() else None
         gt = self.meta.geotransform
         self._x0, self._dx, self._y0, self._dy = gt[0], gt[1], gt[3], gt[5]
+        self._fwd = self._inv = None
+        if self.meta.crs.upper() != "EPSG:4326":  # e.g. Sentinel-2 UTM grids
+            from pyproj import Transformer
+
+            self._fwd = Transformer.from_crs("EPSG:4326", self.meta.crs, always_xy=True)
+            self._inv = Transformer.from_crs(self.meta.crs, "EPSG:4326", always_xy=True)
 
     def lonlat_to_rc(self, x: float, y: float) -> tuple[int, int] | None:
+        if self._fwd is not None:
+            x, y = self._fwd.transform(x, y)
         col = int(np.floor((x - self._x0) / self._dx))
         row = int(np.floor((y - self._y0) / self._dy))
         rows, cols, _ = self.cube.shape
@@ -70,7 +78,10 @@ class Scene:
         return None
 
     def rc_to_lonlat(self, row: int, col: int) -> tuple[float, float]:
-        return (float(self._x0 + (col + 0.5) * self._dx), float(self._y0 + (row + 0.5) * self._dy))
+        x, y = self._x0 + (col + 0.5) * self._dx, self._y0 + (row + 0.5) * self._dy
+        if self._inv is not None:
+            x, y = self._inv.transform(x, y)
+        return (float(x), float(y))
 
     def spectrum(self, row: int, col: int) -> np.ndarray:
         return np.asarray(self.cube[row, col, :], dtype=np.float32)
