@@ -10,4 +10,9 @@ HackKumbh 2026 · SDG-01 Orbital Planet Health Monitor · YCCE Nagpur
 - `eval/` holds the evaluation harness, which produces `EVAL_REPORT.md`
 - `docs/` holds the plan and architecture
 
-See [docs/PLAN.md](docs/PLAN.md).
+## Quick start (Windows laptop)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
+cd app; npm run tauri dev
+```
+All computation runs locally except DeepSeek inference. See [docs/RUNBOOK.md](docs/RUNBOOK.md), [docs/PLAN.md](docs/PLAN.md) and [EVAL_REPORT.md](EVAL_REPORT.md).

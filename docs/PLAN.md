@@ -83,13 +83,14 @@ parse_task (DeepSeek, JSON) ─► validate_plan (deterministic allowlist)
 
 | Layer | Choice |
 |---|---|
-| Desktop shell | Tauri v2 (Rust); backend as a sidecar in the packaged build, a local or cloud URL in dev |
+| Desktop shell | Tauri v2 (Rust); starts the local Python engine on launch, stops it on exit |
 | UI | React + Vite + TypeScript, Tailwind, MapLibre GL, Plotly (spectra) |
 | API | FastAPI with uvicorn |
 | Raster | xarray / h5netcdf (EMIT), rasterio / rio-tiler (COG and tiles), numpy memmap (pixel store) |
 | Discovery | earthaccess (EMIT), pystac-client + planetary-computer (S2) |
-| Agent | LangGraph, with DeepSeek through the OpenAI-compatible client |
-| Persistence | Supabase Postgres (+ pgvector, Auth), with object storage for COGs |
+| Agent | LangGraph; DeepSeek V4.1 Flash served on Modal (OpenAI-compatible), used only for planning and the report |
+| Persistence | Supabase free tier (Postgres + PostGIS + pgvector); scenes and COGs stay on the laptop's D: drive |
+| Where compute runs | **Everything except LLM inference runs on the laptop.** All data sources are free and open (NASA EMIT, ESA Sentinel-2, ESA WorldCover). |
 
 ## 6. Build order (live-stage first)
 
