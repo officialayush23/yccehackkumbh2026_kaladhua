@@ -29,6 +29,18 @@ def methane():
     return json.loads(p.read_text())
 
 
+@router.get("/models")
+def models():
+    """Results of the trained or pretrained models (PROSAIL retrieval, MDN, methane segmentation), when they exist."""
+    d = settings.spectra_data_dir
+    out = {}
+    for k, name in (("retrievals", "ml_eval.json"), ("methane_model", "methane_model_eval.json")):
+        p = d / name
+        if p.exists():
+            out[k] = json.loads(p.read_text())
+    return out
+
+
 @router.post("/run")
 async def run():
     r = await run_in_threadpool(evaluation.run, str(RESULTS()))

@@ -25,7 +25,7 @@ from .science import temporal
 from .store import cache
 
 INTENTS = ["greet", "set_context", "overview", "brief", "clouds", "severity", "pixel", "trend",
-           "explain", "methane", "water", "evaluation", "investigate", "scenes"]
+           "explain", "methane", "water", "evaluation", "investigate", "scenes", "watch"]
 
 ROUTER_SCHEMA = {
     "type": "object",
@@ -47,7 +47,9 @@ greet (hello/what can you do), set_context (user states area/date/mission/goal),
 brief (district brief/report), clouds (clouds/shadows/quality/data gaps), severity (where are stressed fields / hotspots),
 pixel (a specific lon/lat point), trend (change over time / compare dates), explain (what is NDRE/SWIR/etc),
 methane (methane plumes/leaks), water (lakes/algae/bloom/turbidity), evaluation (accuracy/validation/how good),
-investigate (a multi-step analysis the user wants run end to end), scenes (which dates/data are available).
+investigate (a multi-step analysis the user wants run end to end), scenes (which dates/data are available),
+watch (the user wants to monitor/track/add a place, field, lake, village, taluka or site, use their location, or draw an area;
+put the place name, if any, in "goal").
 Messages may be in English, Hindi, Marathi or Hinglish. date must be YYYY-MM-DD or null. lon is east-west (India 68-98),
 lat is north-south (India 6-37). Never invent numbers."""
 
@@ -121,6 +123,10 @@ def _route_rules(msg: str) -> dict:
         out["intent"], out["term"] = "explain", term
     elif out["lon"] is not None:
         out["intent"] = "pixel"
+    elif re.search(r"\b(watch|monitor|track|keep an eye)\b|add (a |my )?(place|area|field|farm|lake|site|village)|my location|near me|draw", t):
+        out["intent"] = "watch"
+        p = re.search(r"\b(?:in|at|near|around|of)\s+([a-z][a-z .\-]{2,40})$", t.strip(" ?.!"))
+        out["goal"] = p[1].strip() if p and "location" not in p[1] else None
     elif re.search(r"investigat|run .*analysis|end to end|full analysis", t):
         out["intent"] = "investigate"
     elif re.search(r"brief|report|summary for", t):
@@ -157,7 +163,8 @@ def _ctx_summary(ctx: dict) -> dict:
 
 
 def _pick_scene(ctx: dict, date: str | None) -> str | None:
-    s2 = _s2()
+    # stay inside the area the person is looking at: only dates on the current scene's grid
+    s2 = [cache.get(i).meta for i in temporal.stack_key(ctx["scene_id"])] if ctx.get("scene_id") and cache.get(ctx["scene_id"]).meta.instrument == "Sentinel-2" else _s2()
     if not s2:
         return None
     if date:
@@ -234,6 +241,24 @@ def _methane_card() -> dict:
     return {"type": "methane", "available": True, "summary": s}
 
 
+MONITOR_WORDS = {
+    "crops": [("stress", r"stress|health|doing"), ("chlorophyll", r"chlorophyll|ndre|nutri|yellow"), ("leaf_water", r"water|moist|irrigat|dry"),
+              ("growth_stage", r"stage|harvest|sow|season|phenolog"), ("weak_patches", r"disease|pest|patch|weak")],
+    "water": [("algae", r"algae|bloom|green|chlorophyll"), ("mud", r"mud|turbid|silt|sediment"), ("weed", r"weed|hyacinth|plant"), ("extent", r"shrink|dry|level|extent|storage")],
+    "methane": [("plumes", r"plume|leak|methane|landfill|dump"), ("rate", r"rate|kg|flux|how much"), ("regional", r"region|district|tropomi|sentinel-5")],
+}
+
+
+def _intake_card(ctx: dict, msg: str, place: str | None) -> dict:
+    """A form the app renders: what to watch (chips, pre-ticked from the message) and where (search, my location, draw, click)."""
+    sector = ctx.get("sector") or {"agriculture": "crops", "water": "water", "methane": "methane"}.get(ctx.get("mission") or "", "crops")
+    t = msg.lower()
+    ticked = [k for k, rx in MONITOR_WORDS.get(sector, []) if re.search(rx, t)]
+    method = "location" if re.search(r"my location|near me|where i am", t) else "draw" if "draw" in t else "search" if place else None
+    return {"type": "intake", "sector": sector, "monitor": ticked, "method": method, "place": place,
+            "question": "Where should I look, and what should I watch there?"}
+
+
 def _template(intent: str, facts: dict, ctx: dict) -> str:
     c = facts.get("cards", [])
     first = c[0] if c else {}
@@ -244,6 +269,9 @@ def _template(intent: str, facts: dict, ctx: dict) -> str:
                "methane": "Ask what the methane check can see, or how reliable it is."}.get(sector, "")
         return (f"Namaste. I'll answer as for a {who.lower()}" + (f", with your goal: \"{goal}\"" if goal else "") +
                 f". Everything I say comes from the satellite data on the screen, and I'll show you where. {tip}")
+    if intent == "watch":
+        return ("Tell me the place and what to watch, using the form below. I'll download the satellite passes for it in the "
+                "background, outline it on the map and keep it in this session.")
     if intent == "greet":
         return ("I'm SPECTRA's analyst. Tell me the area and what you care about (crops, water or methane), and I'll pull the "
                 "satellite dates, check clouds, map stressed fields and write a district brief. Every number comes from the data.")
@@ -292,7 +320,7 @@ def _template(intent: str, facts: dict, ctx: dict) -> str:
 
 def _phrase(intent: str, msg: str, facts: dict, ctx: dict) -> str:
     c = _llm()
-    if c is None or intent in ("greet", "set_context", "pixel", "trend", "investigate"):
+    if c is None or intent in ("greet", "set_context", "pixel", "trend", "investigate", "watch"):
         return _template(intent, facts, ctx)
     try:
         slim = json.dumps(facts, default=str)[:6000]
@@ -349,7 +377,7 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
     intent = r["intent"]
     if r.get("mission"):
         ctx["mission"] = r["mission"]
-    if r.get("goal"):
+    if r.get("goal") and intent != "watch":  # for "watch", the field carries the place name
         ctx["goal"] = r["goal"]
     if r.get("date") or not ctx.get("scene_id"):
         ctx["scene_id"] = _pick_scene(ctx, r.get("date"))
@@ -361,6 +389,10 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
     try:
         if intent in ("greet", "set_context", "scenes"):
             cards.append(_context_card(ctx))
+            if intent == "greet" and ctx.get("sector"):
+                cards.append(_intake_card(ctx, message, None))
+        elif intent == "watch":
+            cards.append(_intake_card(ctx, message, r.get("goal")))
         elif intent == "explain":
             k = r.get("term") or explain.find(message) or "spectrum"
             k = k if k in explain.TERMS else (explain.find(k) or "spectrum")

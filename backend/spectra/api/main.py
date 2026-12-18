@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import agent, data, evaluation, spectra, tiles
+from . import agent, areas, data, evaluation, spectra, tiles
 
 app = FastAPI(title="SPECTRA", version="0.1.0")
 app.add_middleware(
@@ -32,6 +32,7 @@ def _prebuild():
     from ..ingest.layers import prebuild_all
 
     threading.Thread(target=prebuild_all, daemon=True, name="prebuild-layers").start()
+    threading.Thread(target=areas.prewarm_basemap, daemon=True, name="prewarm-basemap").start()
 
 
 app.include_router(spectra.router)
@@ -39,6 +40,7 @@ app.include_router(tiles.router)
 app.include_router(agent.router)
 app.include_router(data.router)
 app.include_router(evaluation.router)
+app.include_router(areas.router)
 
 
 def _peak_rss_mb() -> float | None:

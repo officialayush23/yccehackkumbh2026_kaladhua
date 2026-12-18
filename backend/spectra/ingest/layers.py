@@ -171,7 +171,7 @@ def _lake_rgb(scene_id: str, paint) -> np.ndarray:
     from .. import answers
     from ..science import temporal
 
-    stack = tuple(answers._s2_ids())
+    stack = tuple(answers._s2_ids(scene_id))
     lakes = answers._lake_footprints(stack)
     a = temporal.scene_arrays(scene_id)
     from scipy import ndimage

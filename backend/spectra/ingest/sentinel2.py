@@ -7,6 +7,8 @@ a 12-point "spectrum" per pixel, plus SCL as the quality mask.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 
 import numpy as np
 import rasterio
@@ -14,6 +16,7 @@ from rasterio.enums import Resampling
 from rasterio.warp import transform_bounds
 from rasterio.windows import from_bounds
 
+from ..config import settings
 from ..store import SceneMeta, write_scene
 from .layers import write_mission_indices, write_rgb_cog
 
@@ -89,6 +92,12 @@ def ingest_item(item, bbox, scene_id: str | None = None) -> str:
     offset = -1000.0 if baseline >= 4.0 else 0.0  # BOA_ADD_OFFSET from baseline 04.00
 
     sid = scene_id or item.id
+    # the same satellite pass can be ingested for several areas: never overwrite another area's folder
+    prev = settings.scenes_dir / sid / "meta.json"
+    if scene_id is None and prev.exists():
+        old = json.loads(prev.read_text()).get("bbox")
+        if old is None or any(abs(a - b) > 1e-6 for a, b in zip(old, bbox)):
+            sid = f"{item.id}_A{hashlib.sha1(','.join(f'{v:.4f}' for v in bbox).encode()).hexdigest()[:6]}"
     meta = SceneMeta(
         scene_id=sid, product="S2L2A", instrument="Sentinel-2", granule_id=item.id,
         acquired=item.datetime.strftime("%Y-%m-%dT%H:%M:%SZ"), units="surface reflectance (0-1)",

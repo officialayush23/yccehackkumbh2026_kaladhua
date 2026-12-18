@@ -30,7 +30,10 @@ LAKES = [
 ]
 
 
-def _s2_ids() -> list[str]:
+def _s2_ids(scene_id: str | None = None) -> list[str]:
+    """Sentinel-2 dates, oldest first. With a scene id: only the dates on that scene's grid (one analysis area)."""
+    if scene_id:
+        return list(temporal.stack_key(scene_id))
     metas = sorted([m for m in cache.list() if m.instrument == "Sentinel-2"], key=lambda m: m.acquired)
     return [m.scene_id for m in metas]
 
@@ -85,7 +88,7 @@ def crops_area(scene_id: str) -> dict:
         cells[name] = {"sector": name, "lon": round(lon, 5), "lat": round(lat, 5), "crop_ha": _ha(assessed),
                        "stressed_ha": _ha(nb), "stressed_pct": round(100 * nb / assessed, 1)}
     visit = sorted(cells.values(), key=lambda x: (-x["stressed_ha"], -x["stressed_pct"]))[:6]
-    ids = _s2_ids()
+    ids = _s2_ids(scene_id)
     trend = [_severity_counts(i) for i in ids]
     now = _severity_counts(scene_id)
     i = ids.index(scene_id) if scene_id in ids else len(ids) - 1
@@ -229,7 +232,7 @@ def _algae_label(v: float | None) -> str:
 
 def water(scene_id: str) -> dict:
     """For lake managers, pollution boards, farmers and residents: each lake's state now and how it has changed."""
-    stack = tuple(_s2_ids())
+    stack = tuple(_s2_ids(scene_id))
     lakes = _lake_footprints(stack)
     out = []
     for L in lakes:

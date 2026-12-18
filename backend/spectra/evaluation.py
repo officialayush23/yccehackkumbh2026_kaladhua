@@ -218,6 +218,11 @@ def methane_vs_l2b(scene_id: str, ref_mask_path: str) -> dict:
 def run(out_json: str = "eval_results.json") -> dict:
     metas = [m for m in cache.list()]
     s2 = sorted([m for m in metas if m.instrument == "Sentinel-2"], key=lambda m: m.acquired)
+    if s2:  # score one analysis area (one grid): the one with the most dates
+        from .science import temporal
+
+        best = max({temporal.stack_key(m.scene_id) for m in s2}, key=len)
+        s2 = [m for m in s2 if m.scene_id in best]
     res: dict = {"generated": dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "scenes": [m.granule_id for m in metas]}
     if s2:
         latest = s2[-1].scene_id
