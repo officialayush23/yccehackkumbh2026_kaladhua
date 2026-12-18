@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from ..science import agriculture, water
 from ..science.confounders import classify
+from ..science.references import match, scene_references
 from ..science.spectral import usable_bands
 from ..agent.tools import jsonable
 from ..store import Timer, cache
@@ -31,6 +32,15 @@ def scene_meta(scene_id: str):
         return cache.get(scene_id).meta.__dict__
     except KeyError:
         raise HTTPException(404, "scene not found")
+
+
+@router.get("/scenes/{scene_id}/references")
+def references(scene_id: str):
+    try:
+        sc = cache.get(scene_id)
+    except KeyError:
+        raise HTTPException(404, "scene not found")
+    return {"wavelengths": sc.meta.wavelengths, "references": scene_references(sc)}
 
 
 @router.get("/spectra/pixel")
@@ -71,6 +81,10 @@ def pixel(scene_id: str, lon: float = Query(...), lat: float = Query(...), compa
             out["agriculture"] = agriculture.emit_features(shown, wl)
         elif cls["class"] == "water":
             out["water"] = water.emit_features(shown, wl)
+
+    refs = scene_references(sc)
+    if refs:
+        out["reference_match"] = match(spec, refs, ok)
 
     if compare:
         try:
