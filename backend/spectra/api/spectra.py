@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 from ..science import agriculture, water
 from ..science.confounders import classify
 from ..science.spectral import usable_bands
+from ..agent.tools import jsonable
 from ..store import Timer, cache
 
 router = APIRouter(prefix="/api", tags=["spectra"])
@@ -82,4 +83,4 @@ def pixel(scene_id: str, lon: float = Query(...), lat: float = Query(...), compa
             out["compare"] = {"error": "compare scene not found"}
 
     out["latency_ms"] = {"read": t_read, "total_server": t.ms}
-    return out
+    return jsonable(out)
