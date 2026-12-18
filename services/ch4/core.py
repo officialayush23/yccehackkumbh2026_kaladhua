@@ -76,14 +76,29 @@ def train(scenes: list[dict], steps: int, seed: int, tile: int = 128, bs: int = 
     rng = np.random.default_rng(seed)
     pos = [s for s in scenes if s["y"].sum() > 0]
     pos_px = [np.argwhere(s["y"] > 0) for s in pos]
+    # hard negatives: strongest matched-filter pixels that NASA did not mark as plume
+    hard = []
+    for s in scenes:
+        snr = np.where(s["valid"] & (s["y"] == 0), s["x"][1], -np.inf)
+        flat = snr.ravel()
+        n = min(2000, int(np.isfinite(flat).sum()))
+        if n:
+            idx = np.argpartition(flat, -n)[-n:]
+            hard.append((s, np.column_stack(np.unravel_index(idx, snr.shape))))
 
     def sample():
         X, Y, M = [], [], []
         for _ in range(bs):
-            if pos and rng.random() < 0.5:
+            u = rng.random()
+            if pos and u < 0.4:
                 j = int(rng.integers(len(pos)))
                 s = pos[j]
                 cy, cx = pos_px[j][rng.integers(len(pos_px[j]))]
+                y0 = int(np.clip(cy - rng.integers(16, tile - 16), 0, max(0, s["y"].shape[0] - tile)))
+                x0 = int(np.clip(cx - rng.integers(16, tile - 16), 0, max(0, s["y"].shape[1] - tile)))
+            elif hard and u < 0.7:
+                s, px = hard[int(rng.integers(len(hard)))]
+                cy, cx = px[rng.integers(len(px))]
                 y0 = int(np.clip(cy - rng.integers(16, tile - 16), 0, max(0, s["y"].shape[0] - tile)))
                 x0 = int(np.clip(cx - rng.integers(16, tile - 16), 0, max(0, s["y"].shape[1] - tile)))
             else:
@@ -193,20 +208,23 @@ def mf_mask(s: dict, k: float) -> np.ndarray:
     return v & ~s["water"] & (np.nan_to_num(mf, nan=-1e9) > med + k * mad)
 
 
-def fit_mf_sigma(train: list[dict]) -> float:
-    """Pick the baseline's k on training scenes only (best plume-level F1)."""
+def fit_mf_sigma(val: list[dict]) -> tuple[float, int]:
+    """Pick the baseline's (sigma, minimum patch size) on validation scenes by plume-level F1, same grid as the model."""
     best = None
     for k in (3, 4, 5, 6, 8, 10, 12, 15):
-        f1 = summarise([score(mf_mask(s, k), s) for s in train])["plume_f1"]
-        if best is None or f1 > best[1]:
-            best = (k, f1)
-    return best[0]
+        for mp in (6, 12, 20, 40):
+            f1 = summarise([score(mf_mask(s, k), s, mp) for s in val])["plume_f1"]
+            if best is None or f1 > best[2]:
+                best = (k, mp, f1)
+    return best[0], best[1]
 
 
-def fit_threshold(probs: list[np.ndarray], train: list[dict]) -> float:
+def fit_threshold(probs: list[np.ndarray], val: list[dict]) -> tuple[float, int]:
+    """Pick (probability threshold, minimum patch size) on validation scenes by plume-level F1."""
     best = None
-    for t in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95):
-        f1 = summarise([score((p > t) & ~s["cloud"], s) for p, s in zip(probs, train)])["plume_f1"]
-        if best is None or f1 > best[1]:
-            best = (t, f1)
-    return best[0]
+    for t in (0.5, 0.7, 0.8, 0.9, 0.95, 0.97, 0.98, 0.99, 0.995):
+        for mp in (6, 12, 20, 40):
+            f1 = summarise([score((p > t) & ~s["cloud"], s, mp) for p, s in zip(probs, val)])["plume_f1"]
+            if best is None or f1 > best[2]:
+                best = (t, mp, f1)
+    return best[0], best[1]

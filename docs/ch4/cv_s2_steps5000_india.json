@@ -1,0 +1,886 @@
+{
+ "steps": 5000,
+ "seed": 2,
+ "drop": [],
+ "extra_india": true,
+ "feature_version": "ch4feat-2",
+ "features": [
+  "mf",
+  "mf_snr",
+  "albedo",
+  "log_r",
+  "log_g",
+  "log_b",
+  "log_nir",
+  "log_swir1",
+  "cloud",
+  "water"
+ ],
+ "wall_seconds": 260.7,
+ "overall_model": {
+  "plume_recall": 0.2,
+  "plume_precision": 0.07692307692307693,
+  "plume_f1": 0.1111111111111111,
+  "pixel_iou": 0.027040726804827168,
+  "pixel_precision": 0.0933378196500673,
+  "pixel_recall": 0.0366737176097303,
+  "pixel_f1": 0.0526575550493546,
+  "plumes_hit": 2,
+  "nasa_plumes": 10,
+  "false_patches": 24,
+  "false_patches_in_no_plume_scenes": 21,
+  "scenes": 31
+ },
+ "overall_mf_baseline": {
+  "plume_recall": 0.4,
+  "plume_precision": 0.017467248908296942,
+  "plume_f1": 0.03347280334728033,
+  "pixel_iou": 0.005021747183842597,
+  "pixel_precision": 0.010330520195320218,
+  "pixel_recall": 0.00967741935483871,
+  "pixel_f1": 0.009993310488880395,
+  "plumes_hit": 4,
+  "nasa_plumes": 10,
+  "false_patches": 225,
+  "false_patches_in_no_plume_scenes": 142,
+  "scenes": 31
+ },
+ "folds": [
+  {
+   "fold": 0,
+   "test_day": "20250323",
+   "model_threshold": 0.98,
+   "model_min_px": 6,
+   "mf_sigma": 6,
+   "mf_min_px": 40,
+   "model": {
+    "plume_recall": 0.0,
+    "plume_precision": 0.0,
+    "plume_f1": 0.0,
+    "pixel_iou": 0.0,
+    "pixel_precision": 0.0,
+    "pixel_recall": 0.0,
+    "pixel_f1": 0.0,
+    "plumes_hit": 0,
+    "nasa_plumes": 4,
+    "false_patches": 4,
+    "false_patches_in_no_plume_scenes": 4,
+    "scenes": 7
+   },
+   "mf_baseline": {
+    "plume_recall": 0.25,
+    "plume_precision": 0.01818181818181818,
+    "plume_f1": 0.03389830508474576,
+    "pixel_iou": 0.002720658019614046,
+    "pixel_precision": 0.01552346570397112,
+    "pixel_recall": 0.0032879645205688944,
+    "pixel_f1": 0.0054265522463402315,
+    "plumes_hit": 1,
+    "nasa_plumes": 4,
+    "false_patches": 54,
+    "false_patches_in_no_plume_scenes": 35,
+    "scenes": 7
+   },
+   "per_scene_model": [
+    {
+     "tp": 0,
+     "fp": 63,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 1,
+     "patches": 1,
+     "g": "20230301T050302_2306003_019"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20241020T075332_2429405_006"
+    },
+    {
+     "tp": 0,
+     "fp": 977,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 3,
+     "patches": 3,
+     "g": "20250225T051036_2505604_002"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 13026,
+     "nasa_plumes": 2,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250323T085611_2508206_002"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 13130,
+     "nasa_plumes": 2,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250323T085623_2508206_003"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260128T055243_2602803_005"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260520T092925_2614006_018"
+    }
+   ],
+   "per_scene_mf": [
+    {
+     "tp": 0,
+     "fp": 584,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 9,
+     "patches": 9,
+     "g": "20230301T050302_2306003_019"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20241020T075332_2429405_006"
+    },
+    {
+     "tp": 0,
+     "fp": 2887,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 18,
+     "patches": 18,
+     "g": "20250225T051036_2505604_002"
+    },
+    {
+     "tp": 86,
+     "fp": 1495,
+     "fn": 12940,
+     "nasa_plumes": 2,
+     "hits": 1,
+     "false_patches": 19,
+     "patches": 20,
+     "g": "20250323T085611_2508206_002"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 13130,
+     "nasa_plumes": 2,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250323T085623_2508206_003"
+    },
+    {
+     "tp": 0,
+     "fp": 402,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 6,
+     "patches": 6,
+     "g": "20260128T055243_2602803_005"
+    },
+    {
+     "tp": 0,
+     "fp": 86,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 2,
+     "patches": 2,
+     "g": "20260520T092925_2614006_018"
+    }
+   ],
+   "gpu": "NVIDIA A10G",
+   "seconds": 243.0
+  },
+  {
+   "fold": 1,
+   "test_day": "20260120",
+   "model_threshold": 0.8,
+   "model_min_px": 20,
+   "mf_sigma": 6,
+   "mf_min_px": 40,
+   "model": {
+    "plume_recall": 1.0,
+    "plume_precision": 0.07692307692307693,
+    "plume_f1": 0.14285714285714288,
+    "pixel_iou": 0.08702518493890782,
+    "pixel_precision": 0.09796949564891924,
+    "pixel_recall": 0.437892095357591,
+    "pixel_f1": 0.16011622572258755,
+    "plumes_hit": 1,
+    "nasa_plumes": 1,
+    "false_patches": 12,
+    "false_patches_in_no_plume_scenes": 9,
+    "scenes": 6
+   },
+   "mf_baseline": {
+    "plume_recall": 1.0,
+    "plume_precision": 0.015625,
+    "plume_f1": 0.03076923076923077,
+    "pixel_iou": 0.007892745161639096,
+    "pixel_precision": 0.010532390708411485,
+    "pixel_recall": 0.03053115851108323,
+    "pixel_f1": 0.015661875134091396,
+    "plumes_hit": 1,
+    "nasa_plumes": 1,
+    "false_patches": 63,
+    "false_patches_in_no_plume_scenes": 43,
+    "scenes": 6
+   },
+   "per_scene_model": [
+    {
+     "tp": 0,
+     "fp": 3744,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 5,
+     "patches": 5,
+     "g": "20230301T050314_2306003_020"
+    },
+    {
+     "tp": 0,
+     "fp": 2534,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 1,
+     "patches": 1,
+     "g": "20241024T061605_2429804_009"
+    },
+    {
+     "tp": 0,
+     "fp": 94,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 2,
+     "patches": 2,
+     "g": "20250327T071920_2508605_004"
+    },
+    {
+     "tp": 1047,
+     "fp": 2988,
+     "fn": 1344,
+     "nasa_plumes": 1,
+     "hits": 1,
+     "false_patches": 3,
+     "patches": 4,
+     "g": "20260120T085655_2602005_012"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260128T055254_2602803_006"
+    },
+    {
+     "tp": 0,
+     "fp": 280,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 1,
+     "patches": 1,
+     "g": "20260621T064422_2617204_038"
+    }
+   ],
+   "per_scene_mf": [
+    {
+     "tp": 0,
+     "fp": 1857,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 20,
+     "patches": 20,
+     "g": "20230301T050314_2306003_020"
+    },
+    {
+     "tp": 0,
+     "fp": 3619,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 23,
+     "patches": 23,
+     "g": "20241024T061605_2429804_009"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250327T071920_2508605_004"
+    },
+    {
+     "tp": 73,
+     "fp": 1382,
+     "fn": 2318,
+     "nasa_plumes": 1,
+     "hits": 1,
+     "false_patches": 20,
+     "patches": 21,
+     "g": "20260120T085655_2602005_012"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260128T055254_2602803_006"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260621T064422_2617204_038"
+    }
+   ],
+   "gpu": "NVIDIA A10G",
+   "seconds": 241.7
+  },
+  {
+   "fold": 2,
+   "test_day": "20260124",
+   "model_threshold": 0.98,
+   "model_min_px": 40,
+   "mf_sigma": 6,
+   "mf_min_px": 40,
+   "model": {
+    "plume_recall": 0.0,
+    "plume_precision": 0.0,
+    "plume_f1": 0.0,
+    "pixel_iou": 0.0,
+    "pixel_precision": 0.0,
+    "pixel_recall": 0.0,
+    "pixel_f1": 0.0,
+    "plumes_hit": 0,
+    "nasa_plumes": 2,
+    "false_patches": 5,
+    "false_patches_in_no_plume_scenes": 5,
+    "scenes": 7
+   },
+   "mf_baseline": {
+    "plume_recall": 0.5,
+    "plume_precision": 0.023809523809523808,
+    "plume_f1": 0.04545454545454545,
+    "pixel_iou": 0.010751627539948707,
+    "pixel_precision": 0.012109765581602044,
+    "pixel_recall": 0.08747993579454254,
+    "pixel_f1": 0.021274519371523373,
+    "plumes_hit": 1,
+    "nasa_plumes": 2,
+    "false_patches": 41,
+    "false_patches_in_no_plume_scenes": 23,
+    "scenes": 7
+   },
+   "per_scene_model": [
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20230428T060212_2311804_031"
+    },
+    {
+     "tp": 0,
+     "fp": 469,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 2,
+     "patches": 2,
+     "g": "20241219T080409_2435405_003"
+    },
+    {
+     "tp": 0,
+     "fp": 132,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 2,
+     "patches": 2,
+     "g": "20250327T071932_2508605_005"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 623,
+     "nasa_plumes": 1,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260124T072236_2602404_017"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 623,
+     "nasa_plumes": 1,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260124T072248_2602404_018"
+    },
+    {
+     "tp": 0,
+     "fp": 933,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 1,
+     "patches": 1,
+     "g": "20260218T072251_2604905_010"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260621T064434_2617204_039"
+    }
+   ],
+   "per_scene_mf": [
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20230428T060212_2311804_031"
+    },
+    {
+     "tp": 0,
+     "fp": 7204,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 19,
+     "patches": 19,
+     "g": "20241219T080409_2435405_003"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250327T071932_2508605_005"
+    },
+    {
+     "tp": 0,
+     "fp": 1319,
+     "fn": 623,
+     "nasa_plumes": 1,
+     "hits": 0,
+     "false_patches": 17,
+     "patches": 17,
+     "g": "20260124T072236_2602404_017"
+    },
+    {
+     "tp": 109,
+     "fp": 105,
+     "fn": 514,
+     "nasa_plumes": 1,
+     "hits": 1,
+     "false_patches": 1,
+     "patches": 2,
+     "g": "20260124T072248_2602404_018"
+    },
+    {
+     "tp": 0,
+     "fp": 183,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 3,
+     "patches": 3,
+     "g": "20260218T072251_2604905_010"
+    },
+    {
+     "tp": 0,
+     "fp": 81,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 1,
+     "patches": 1,
+     "g": "20260621T064434_2617204_039"
+    }
+   ],
+   "gpu": "NVIDIA A10",
+   "seconds": 234.3
+  },
+  {
+   "fold": 3,
+   "test_day": "20260222",
+   "model_threshold": 0.98,
+   "model_min_px": 6,
+   "mf_sigma": 6,
+   "mf_min_px": 40,
+   "model": {
+    "plume_recall": 0.5,
+    "plume_precision": 0.3333333333333333,
+    "plume_f1": 0.4,
+    "pixel_iou": 0.04175878162613608,
+    "pixel_precision": 0.2992957746478873,
+    "pixel_recall": 0.04628369180506398,
+    "pixel_f1": 0.0801697712803584,
+    "plumes_hit": 1,
+    "nasa_plumes": 2,
+    "false_patches": 2,
+    "false_patches_in_no_plume_scenes": 2,
+    "scenes": 5
+   },
+   "mf_baseline": {
+    "plume_recall": 0.5,
+    "plume_precision": 0.01818181818181818,
+    "plume_f1": 0.03508771929824561,
+    "pixel_iou": 0.00480203841630733,
+    "pixel_precision": 0.007446808510638298,
+    "pixel_recall": 0.013340593520283148,
+    "pixel_f1": 0.009558178094216328,
+    "plumes_hit": 1,
+    "nasa_plumes": 2,
+    "false_patches": 54,
+    "false_patches_in_no_plume_scenes": 30,
+    "scenes": 5
+   },
+   "per_scene_model": [
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20231224T070006_2335805_005"
+    },
+    {
+     "tp": 0,
+     "fp": 602,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 2,
+     "patches": 2,
+     "g": "20250221T064447_2505205_008"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250520T095613_2514007_016"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260218T072303_2604905_011"
+    },
+    {
+     "tp": 340,
+     "fp": 194,
+     "fn": 7006,
+     "nasa_plumes": 2,
+     "hits": 1,
+     "false_patches": 0,
+     "patches": 1,
+     "g": "20260222T055246_2605304_013"
+    }
+   ],
+   "per_scene_mf": [
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20231224T070006_2335805_005"
+    },
+    {
+     "tp": 0,
+     "fp": 5630,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 23,
+     "patches": 23,
+     "g": "20250221T064447_2505205_008"
+    },
+    {
+     "tp": 0,
+     "fp": 564,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 7,
+     "patches": 7,
+     "g": "20250520T095613_2514007_016"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260218T072303_2604905_011"
+    },
+    {
+     "tp": 98,
+     "fp": 6868,
+     "fn": 7248,
+     "nasa_plumes": 2,
+     "hits": 1,
+     "false_patches": 24,
+     "patches": 25,
+     "g": "20260222T055246_2605304_013"
+    }
+   ],
+   "gpu": "NVIDIA A10",
+   "seconds": 235.5
+  },
+  {
+   "fold": 4,
+   "test_day": "20260524",
+   "model_threshold": 0.95,
+   "model_min_px": 40,
+   "mf_sigma": 6,
+   "mf_min_px": 40,
+   "model": {
+    "plume_recall": 0.0,
+    "plume_precision": 0.0,
+    "plume_f1": 0.0,
+    "pixel_iou": 0.0,
+    "pixel_precision": 0.0,
+    "pixel_recall": 0.0,
+    "pixel_f1": 0.0,
+    "plumes_hit": 0,
+    "nasa_plumes": 1,
+    "false_patches": 1,
+    "false_patches_in_no_plume_scenes": 1,
+    "scenes": 6
+   },
+   "mf_baseline": {
+    "plume_recall": 0.0,
+    "plume_precision": 0.0,
+    "plume_f1": 0.0,
+    "pixel_iou": 0.0,
+    "pixel_precision": 0.0,
+    "pixel_recall": 0.0,
+    "pixel_f1": 0.0,
+    "plumes_hit": 0,
+    "nasa_plumes": 1,
+    "false_patches": 13,
+    "false_patches_in_no_plume_scenes": 11,
+    "scenes": 6
+   },
+   "per_scene_model": [
+    {
+     "tp": 0,
+     "fp": 463,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 1,
+     "patches": 1,
+     "g": "20240421T075302_2411205_024"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250221T064459_2505205_009"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250520T095625_2514007_017"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260516T110325_2613607_009"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260524T075508_2614405_006"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 681,
+     "nasa_plumes": 1,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20260524T075520_2614405_007"
+    }
+   ],
+   "per_scene_mf": [
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20240421T075302_2411205_024"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250221T064459_2505205_009"
+    },
+    {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 0,
+     "patches": 0,
+     "g": "20250520T095625_2514007_017"
+    },
+    {
+     "tp": 0,
+     "fp": 443,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 7,
+     "patches": 7,
+     "g": "20260516T110325_2613607_009"
+    },
+    {
+     "tp": 0,
+     "fp": 256,
+     "fn": 0,
+     "nasa_plumes": 0,
+     "hits": 0,
+     "false_patches": 4,
+     "patches": 4,
+     "g": "20260524T075508_2614405_006"
+    },
+    {
+     "tp": 0,
+     "fp": 98,
+     "fn": 681,
+     "nasa_plumes": 1,
+     "hits": 0,
+     "false_patches": 2,
+     "patches": 2,
+     "g": "20260524T075520_2614405_007"
+    }
+   ],
+   "gpu": "NVIDIA A10",
+   "seconds": 235.1
+  }
+ ],
+ "final": {
+  "fold": -1,
+  "final_threshold": 0.98,
+  "final_min_px": 12,
+  "seconds": 215.8
+ }
+}

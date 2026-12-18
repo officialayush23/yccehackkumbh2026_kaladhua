@@ -324,10 +324,10 @@ def run_fold(fold: int, steps: int = 1500, seed: int = 0, drop: list[str] | None
         val = ex[::5] or scenes
         vg = {s["g"] for s in ex[::5]}
         net = core.train([s for s in scenes if s["g"] not in vg], steps, seed, cin=len(keep))
-        thr = core.fit_threshold([core.predict(net, s["x"]) for s in val], val)
+        thr, mp = core.fit_threshold([core.predict(net, s["x"]) for s in val], val)
         buf = io.BytesIO()
         torch.save(net.cpu().state_dict(), buf)
-        return {"fold": -1, "final_threshold": thr, "weights": buf.getvalue(), "seconds": round(time.time() - t0, 1)}
+        return {"fold": -1, "final_threshold": thr, "final_min_px": mp, "weights": buf.getvalue(), "seconds": round(time.time() - t0, 1)}
     d, test_ids = folds[fold]
     test = [s for s in scenes if s["g"] in test_ids and not s.get("extra")]
     ex = [s for s in scenes if s.get("extra")]
@@ -337,11 +337,11 @@ def run_fold(fold: int, steps: int = 1500, seed: int = 0, drop: list[str] | None
     if not val:                        # Mumbai-only run: fall back to the training scenes
         val = [s for s in train if not s.get("extra")]
     net = core.train(train, steps, seed, cin=len(keep))
-    thr = core.fit_threshold([core.predict(net, s["x"]) for s in val], val)
-    k = core.fit_mf_sigma(val)
-    rm = [core.score((core.predict(net, s["x"]) > thr) & ~s["cloud"], s) | {"g": s["g"]} for s in test]
-    rb = [core.score(core.mf_mask(s, k), s) | {"g": s["g"]} for s in test]
-    return {"fold": fold, "test_day": d, "model_threshold": thr, "mf_sigma": k, "model": core.summarise(rm),
+    thr, mp = core.fit_threshold([core.predict(net, s["x"]) for s in val], val)
+    k, kmp = core.fit_mf_sigma(val)
+    rm = [core.score((core.predict(net, s["x"]) > thr) & ~s["cloud"], s, mp) | {"g": s["g"]} for s in test]
+    rb = [core.score(core.mf_mask(s, k), s, kmp) | {"g": s["g"]} for s in test]
+    return {"fold": fold, "test_day": d, "model_threshold": thr, "model_min_px": mp, "mf_sigma": k, "mf_min_px": kmp, "model": core.summarise(rm),
             "mf_baseline": core.summarise(rb), "per_scene_model": rm, "per_scene_mf": rb,
             "gpu": torch.cuda.get_device_name(0), "seconds": round(time.time() - t0, 1)}
 

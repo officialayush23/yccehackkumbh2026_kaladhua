@@ -1,4 +1,4 @@
-"""Local inference for the SPECTRA methane plume model (trained by services/ch4/modal_app.py).
+﻿"""Local inference for the SPECTRA methane plume model (trained by services/ch4/modal_app.py).
 
 Deterministic: CPU, eval mode, fixed normalisation shared with training. The model scores
 features already computed by the physics stage (our matched filter + context bands); it never
@@ -35,13 +35,13 @@ def load(weights: str):
     return net, core
 
 
-def predict_npz(npz_path: str | Path, weights: str | Path, threshold: float) -> dict:
+def predict_npz(npz_path: str | Path, weights: str | Path, threshold: float, min_px: int = 6) -> dict:
     net, core = load(str(weights))
     z = np.load(npz_path)
     prob = core.predict(net, core.norm(z["x"]))
     cloud = z["x"][8].astype(np.float32) > 0.5
     mask = (prob > threshold) & z["valid"] & ~cloud
-    lab, n = core.components(mask, 6)
+    lab, n = core.components(mask, min_px)
     return {"prob": prob, "labels": lab, "n_plumes": n}
 
 
