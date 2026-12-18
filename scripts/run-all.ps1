@@ -33,13 +33,14 @@ try {
   Push-Location $be
 
   Step 5 "Pixel latency benchmark against the running engine"
-  $eng = Start-Process -FilePath $py -ArgumentList "-m","uvicorn","spectra.api.main:app","--host","127.0.0.1","--port","8765","--workers","1" -PassThru -WindowStyle Hidden
+  $eng = Start-Process -FilePath $py -ArgumentList "-m","uvicorn","spectra.api.main:app","--host","127.0.0.1","--port","8765","--workers","1" -PassThru -WindowStyle Hidden -RedirectStandardError "data\engine.log" -RedirectStandardOutput "data\engine.out.log"
   try {
     $ok = $false
     for ($i = 0; $i -lt 60 -and -not $ok; $i++) { try { Invoke-RestMethod http://127.0.0.1:8765/health | Out-Null; $ok = $true } catch { Start-Sleep 1 } }
-    if (-not $ok) { throw "engine did not start" }
+    if (-not $ok) { Get-Content "data\engine.log" -Tail 30; throw "engine did not start" }
     $scene = (Get-ChildItem "data\scenes" -Directory -Filter "S2*" | Sort-Object Name | Select-Object -Last 1).Name
-    & $py -m scripts.bench_latency --scene $scene -n 1000 | Out-File -Encoding utf8 "data\latency.md"; Check "latency benchmark"
+    & $py -m scripts.bench_latency --scene $scene -n 1000 | Out-File -Encoding utf8 "data\latency.md"
+    if ($LASTEXITCODE -ne 0) { Get-Content "data\latency.md"; Get-Content "data\engine.log" -Tail 30; throw "latency benchmark failed" }
     $emit = (Get-ChildItem "data\scenes" -Directory -Filter "EMIT*" | Select-Object -First 1).Name
     if ($emit) { & $py -m scripts.bench_latency --scene $emit -n 500 | Select-Object -Last 1 | Out-File -Append -Encoding utf8 "data\latency.md" }
     Get-Content "data\latency.md"

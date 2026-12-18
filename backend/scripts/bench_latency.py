@@ -22,7 +22,10 @@ def main():
     a = ap.parse_args()
     rnd = random.Random(a.seed)
     with httpx.Client(base_url=a.api, timeout=5) as c:
-        meta = c.get(f"/api/scenes/{a.scene}").json()
+        r = c.get(f"/api/scenes/{a.scene}")
+        if r.status_code != 200:
+            raise SystemExit(f"engine answered {r.status_code} for scene {a.scene}: {r.text[:300]}")
+        meta = r.json()
         x0, y0, x1, y1 = meta["bbox"]
         rss0 = c.get("/health").json()["peak_rss_mb"]
         lat, server = [], []
