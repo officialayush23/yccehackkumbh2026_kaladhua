@@ -21,15 +21,26 @@ def _clean(a):
 @router.get("/scenes")
 def list_scenes():
     return [
-        {k: m.__dict__[k] for k in ("scene_id", "product", "instrument", "granule_id", "acquired", "bbox", "layers", "shape", "units")}
+        _json_safe({k: m.__dict__[k] for k in ("scene_id", "product", "instrument", "granule_id", "acquired", "bbox", "layers", "shape", "units")})
         for m in cache.list()
     ]
+
+
+def _json_safe(v):
+    """JSON has no NaN/Infinity (Sentinel-2 scenes store nodata = NaN): send null instead."""
+    if isinstance(v, float) and not np.isfinite(v):
+        return None
+    if isinstance(v, dict):
+        return {k: _json_safe(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_json_safe(x) for x in v]
+    return v
 
 
 @router.get("/scenes/{scene_id}")
 def scene_meta(scene_id: str):
     try:
-        return cache.get(scene_id).meta.__dict__
+        return _json_safe(dict(cache.get(scene_id).meta.__dict__))
     except KeyError:
         raise HTTPException(404, "scene not found")
 

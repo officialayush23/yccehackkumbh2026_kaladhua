@@ -30,6 +30,7 @@ def setup_module():
         fwhm=[8.5] * 285, good_bands=[True] * 285, geotransform=[79.0, 0.0005, 0, 21.2, 0, -0.0005],
         crs="EPSG:4326", shape=[0, 0, 0],
     )
+    meta.nodata = float("nan")  # as Sentinel-2 ingest writes it
     _, cube = write_scene("fixture", meta, 40, 40)
     cube[:] = _veg_spectrum().astype(np.float16)
     cube[0, 0] = np.nan
@@ -59,3 +60,10 @@ def test_repeated_clicks_bounded_memory():
     for i in range(500):
         c.get("/api/spectra/pixel", params={"scene_id": "fixture", "lon": 79.0 + (i % 40) * 0.0005, "lat": 21.19})
     assert len(cache._items) <= cache.capacity
+
+
+def test_scene_meta_with_nan_nodata_is_valid_json():
+    c = TestClient(app)
+    r = c.get("/api/scenes/fixture")
+    assert r.status_code == 200 and r.json()["nodata"] is None
+    assert c.get("/api/scenes").status_code == 200
