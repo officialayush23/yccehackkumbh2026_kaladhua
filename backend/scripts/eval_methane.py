@@ -89,6 +89,45 @@ def score(ours, refs, sigma, smooth, pad):
             "false_components": false, "mean_window_f1": float(np.mean(f1s)) if f1s else 0.0, "threshold": thr}
 
 
+def score_labels(labels, refs, pad):
+    """Same scoring as score(), for a detector that already gives plume labels (MAPL-EMIT)."""
+    pred = labels > 0
+    any_ref = np.zeros(labels.shape, bool)
+    per = []
+    for name, refm in refs:
+        any_ref |= refm
+        if not refm.any():
+            continue
+        rr, cc = np.where(refm)
+        win = (slice(max(0, rr.min() - pad), rr.max() + pad + 1), slice(max(0, cc.min() - pad), cc.max() + pad + 1))
+        m = iou_f1(pred[win], refm[win])
+        per.append({"plume": name, "nasa_pixels": int(refm.sum()), "detected": bool(pred[refm].any()),
+                    **{f"window_{k}": (None if isinstance(v, float) and np.isnan(v) else v) for k, v in m.items()}})
+    ids = [i for i in np.unique(labels) if i > 0]
+    false = sum(1 for i in ids if not any_ref[labels == i].any())
+    f1s = [p.get("window_f1") or 0.0 for p in per]
+    return {"per_plume": per, "plumes_detected": sum(1 for p in per if p["detected"]), "components": len(ids),
+            "false_components": false, "mean_window_f1": float(np.mean(f1s)) if f1s else 0.0}
+
+
+def mapl_result(prefix, refs, ref_enh, pad):
+    labels = np.load(f"{prefix}_plumes.npy")
+    enh = np.load(f"{prefix}_enhancement.npy").astype(np.float32)
+    if labels.shape != ref_enh.shape:
+        # MAPL orthorectifies with the same GLT as NASA L2B, so this should not happen; crop to the overlap if it does
+        h, w = min(labels.shape[0], ref_enh.shape[0]), min(labels.shape[1], ref_enh.shape[1])
+        labels, enh = labels[:h, :w], enh[:h, :w]
+        refs = [(n, m[:h, :w]) for n, m in refs]
+        ref_enh = ref_enh[:h, :w]
+    enh[enh <= -9000] = np.nan
+    secs = Path(f"{prefix}_seconds.txt")
+    out = score_labels(labels, refs, pad)
+    out.update({"model": "MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, run locally",
+                "inference_seconds": float(secs.read_text().replace(",", "")) if secs.exists() else None,
+                "agreement_vs_nasa_enhancement": agreement(enh, ref_enh)})
+    return out
+
+
 def agreement(ours, ref):
     both = np.isfinite(ours) & np.isfinite(ref)
     idx = np.random.default_rng(0).choice(np.flatnonzero(both), min(200000, int(both.sum())), replace=False)
@@ -106,6 +145,7 @@ def main():
     ap.add_argument("--enh", required=True)
     ap.add_argument("--plm", nargs="+", required=True)
     ap.add_argument("--pad-px", type=int, default=17, help="window padding around each NASA plume (17 px ≈ 1 km)")
+    ap.add_argument("--mapl", help="prefix of MAPL-EMIT outputs for the evaluation granule (from scripts/mapl-run.ps1)")
     ap.add_argument("--out", default="data/methane_eval.json")
     a = ap.parse_args()
 
@@ -136,8 +176,10 @@ def main():
         "agreement_vs_nasa_enhancement": agreement(e_ours, e_ref),
         "calibration_sweep": sweep,
     }
+    if a.mapl and Path(f"{a.mapl}_plumes.npy").exists():
+        out["mapl_emit"] = mapl_result(a.mapl, e_refs, e_ref, a.pad_px)
     Path(a.out).write_text(json.dumps(out, indent=1, default=float))
-    print(json.dumps({k: v for k, v in out.items() if k != "calibration_sweep"}, indent=1, default=float))
+    print(json.dumps({k: v for k, v in out.items() if k not in ("calibration_sweep",)}, indent=1, default=float))
 
 
 if __name__ == "__main__":
