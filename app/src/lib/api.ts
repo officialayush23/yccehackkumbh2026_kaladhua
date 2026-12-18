@@ -65,6 +65,7 @@ export const api = {
   startInvestigation: (task: string, plan?: unknown) => j<{ id: string }>("/api/investigations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task, plan }) }),
   approve: (id: string, ok: boolean) => j<{ ok: boolean }>(`/api/investigations/${id}/approve?approved=${ok}`, { method: "POST" }),
   evaluation: () => j<Record<string, any>>("/api/eval"),
+  methaneEvaluation: () => j<Record<string, any>>("/api/eval/methane"),
   runEvaluation: () => j<Record<string, any>>("/api/eval/run", { method: "POST" }),
 }
 

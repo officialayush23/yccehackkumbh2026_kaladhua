@@ -24,11 +24,46 @@ function FpTable({ d }: { d: any }) {
   )
 }
 
+function MethaneCard({ m }: { m: any }) {
+  const x = m.mapl_emit
+  const c = m.chosen_on_calibration
+  const r = (v: any) => (typeof v === "number" ? v.toFixed(2) : "–")
+  const rows: [string, string, string][] = [
+    ["NASA plumes hit", `${m.nasa_plumes_detected} / ${m.nasa_plumes}`, x ? `${x.plumes_detected} / ${m.nasa_plumes}` : "–"],
+    ["Detections outside NASA plumes", String(m.spectra_components_outside_nasa_plumes), x ? String(x.false_components) : "–"],
+    ["Plume-level F1", r(m.object_f1), x ? r(x.object_f1) : "–"],
+    ["Mean window F1", r(m.mean_window_f1), x ? r(x.mean_window_f1) : "–"],
+    ["Pearson r vs NASA enhancement", r(m.agreement_vs_nasa_enhancement?.pearson_r), x ? r(x.agreement_vs_nasa_enhancement?.pearson_r) : "–"],
+  ]
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader>
+        <CardTitle>Methane vs NASA EMIT L2B plume complexes</CardTitle>
+        <CardDescription>
+          Scored on {m.eval_granule?.replace(".nc", "")}. SPECTRA's setting ({c ? `${c.smooth_px} px smoothing, ${c.sigma}σ` : "?"}) was chosen on a different granule ({m.calibration_granule?.replace(".nc", "")}).
+          {x ? ` MAPL-EMIT: ${x.model}.` : " MAPL-EMIT has not run on this granule yet."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <table className="w-full text-[13px] tabular-nums">
+          <thead><tr className="text-left text-ink-3"><th className="py-1.5 font-normal">metric</th><th className="font-normal">SPECTRA matched filter</th><th className="font-normal">MAPL-EMIT</th></tr></thead>
+          <tbody>{rows.map(([k, a, b]) => <tr key={k} className="border-t border-line"><td className="py-1.5">{k}</td><td>{a}</td><td>{b}</td></tr>)}</tbody>
+        </table>
+        {m.untuned_baseline ? <p className="mt-2 text-[12px] text-ink-3">Untuned baseline ({m.untuned_baseline.setting}): {m.untuned_baseline.nasa_plumes_detected} / {m.nasa_plumes} plumes hit, {m.untuned_baseline.false_components} detections outside NASA plumes.</p> : null}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function EvaluationPage() {
   const [r, setR] = React.useState<any>()
+  const [m, setM] = React.useState<any>()
   const [busy, setBusy] = React.useState(false)
   const [err, setErr] = React.useState<string>()
-  React.useEffect(() => { api.evaluation().then(setR).catch(() => undefined) }, [])
+  React.useEffect(() => {
+    api.evaluation().then(setR).catch(() => undefined)
+    api.methaneEvaluation().then(setM).catch(() => undefined)
+  }, [])
   const run = async () => { setBusy(true); try { setR(await api.runEvaluation()); setErr(undefined) } catch (e: any) { setErr(e.message) } setBusy(false) }
   const w = r?.confounders_water, g = r?.confounders_agriculture, lt = r?.lead_time
   return (
@@ -52,6 +87,7 @@ export function EvaluationPage() {
       <div className="grid grid-cols-1 gap-(--space-grid) lg:grid-cols-2">
         {w ? <Card><CardHeader><CardTitle>Water confounders</CardTitle><CardDescription>Naive: {w.naive_rule} · SPECTRA: {w.spectra_rule}</CardDescription></CardHeader><CardContent><FpTable d={w} /></CardContent></Card> : null}
         {g ? <Card><CardHeader><CardTitle>Agriculture confounders</CardTitle><CardDescription>Naive: {g.naive_rule} · SPECTRA: {g.spectra_rule}</CardDescription></CardHeader><CardContent><FpTable d={g} /><p className="mt-2 text-[12px] text-ink-3">{g.note}</p></CardContent></Card> : null}
+        {m ? <MethaneCard m={m} /> : null}
       </div>
     </div>
   )
