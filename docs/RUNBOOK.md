@@ -1,43 +1,52 @@
-# Runbook: run SPECTRA locally and on the cloud box
+# Runbook: SPECTRA on one laptop (Windows, 6 GB RAM)
 
-## 1. Accounts and keys (put them in `backend/.env`; see `.env.example`)
-| Key | Where | Purpose |
+Everything runs locally from `D:\GITHUB\yccehackkumbh2026_kaladhua`: ingestion, science engines, tiles, LangGraph and the app. The only network calls are free or open data downloads and the DeepSeek inference endpoint.
+
+## 1. Keys (`backend\.env`, git-ignored)
+| Key | Purpose | Free? |
 |---|---|---|
-| `EARTHDATA_USERNAME` / `EARTHDATA_PASSWORD` | https://urs.earthdata.nasa.gov (authorise the "LP DAAC Data Pool" app in your profile) | EMIT L1B / L2A / L2B downloads |
-| none | https://planetarycomputer.microsoft.com/api/stac/v1 | Sentinel-2 L2A + SCL, WorldCover |
-| `DEEPSEEK_API_KEY` | https://platform.deepseek.com/api_keys | agent planner and report writer |
-| `SUPABASE_DB_URL` | Supabase → SPECTRA → Settings → Database (session pooler URI) | agent checkpoints and results |
+| `EARTHDATA_TOKEN` | NASA EMIT L2A/L1B/L2B downloads | yes (NASA Earthdata login) |
+| `LLM_BASE_URL`, `LLM_MODEL`, `MODAL_KEY`, `MODAL_SECRET` | DeepSeek V4.1 Flash on Modal (planner and report only) | Modal free credits |
+| `SUPABASE_DB_URL` (or `SUPABASE_DIRECT_CONNECTION_STRING`) | saved investigations, steps, results, briefs | Supabase free tier |
+| none | Sentinel-2 L2A and ESA WorldCover via Microsoft Planetary Computer | yes, keyless |
 
-## 2. Cloud backend (recommended for the demo: 8 GB+ RAM VM)
-```bash
-cd backend
-docker build -t spectra-api .
-docker run -d --env-file .env -v $PWD/data:/data -p 8765:8765 spectra-api
+## 2. One-time setup
+```powershell
+cd D:\GITHUB\yccehackkumbh2026_kaladhua
+powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
+```
+This creates `backend\.venv`, installs the engine, runs the tests and installs the app. All caches stay on D:.
+
+## 3. Run
+```powershell
+cd app
+npm run tauri dev
+```
+The desktop app starts the local engine (`backend\.venv` python, port 8765) and stops it when you close the window.
+
+## 4. Get data (inside the app → Satellite data)
+| Preset | Source | Download |
+|---|---|---|
+| Nagpur city + Ambazari (Oct–Dec, 12 dates) | Sentinel-2 L2A | ~25 MB per date |
+| Nagpur, 18 Dec 2025 (0% cloud) | EMIT L2A reflectance + per-band uncertainty | ~1.8 GB + ~1.8 GB, cropped to ~30 MB after processing |
+| Methane scene | EMIT L1B radiance + NASA L2B CH4 enhancement/uncertainty/sensitivity | ~1.6 GB + small |
+
+Raw `.nc` files are deleted after processing (except L1B kept for the methane filter). Ingest runs one job at a time to stay within 6 GB of RAM.
+
+## 5. Evaluation
+App → Evaluation → **Recompute**, or:
+```powershell
+cd backend; .\.venv\Scripts\python -m scripts.write_eval_report
+.\.venv\Scripts\python -m scripts.bench_latency --scene <scene_id> -n 1000 > latency.md
+.\.venv\Scripts\python -m scripts.write_eval_report --latency latency.md
 ```
 
-## 3. Ingest demo scenes (run on the cloud box)
-```bash
-# EMIT reflectance over Nagpur district, cropped to the district box
-python -m spectra.ingest.emit --short-name EMITL2ARFL --bbox 78.3 20.6 79.6 21.7 \
-  --start 2025-10-01 --end 2026-12-15 --crop
-# EMIT radiance for methane (full granule, no crop), then the matched filter
-python -m spectra.ingest.emit --short-name EMITL1BRAD --bbox <plume bbox> --start ... --end ...
-python -m scripts.run_methane --l1b data/raw/EMIT_L1B_RAD_<...>.nc --scene <scene_id>
-```
-The CH4 filter needs `data/ch4_unit_absorption.npy` (285 values, per ppm·m), generated from
-mag1c/marshsi absorption tables. Do not substitute a made-up curve.
+## 6. Methane
+1. Ingest an EMIT L1B scene with a NASA plume complex (India examples: Mumbai/Deonar 19.13 N 72.95 E, Gujarat 23.4 N 72.3 E).
+2. Calibrate the CH4 target on a *different* granule: `python -m scripts.make_ch4_target --empirical --l1b <calib L1B.nc> --l2b <calib CH4ENH.tif>`
+3. `python -m scripts.run_methane --l1b <eval L1B.nc> --scene <scene_id>`, then the agent's methane step or `evaluation.methane_vs_l2b`.
 
-## 4. Desktop app
-```bash
-cd app && npm install
-VITE_SPECTRA_API=http://<cloud-ip>:8765 npm run tauri dev
-# or fully local on a laptop:
-SPECTRA_BACKEND_CMD="python -m spectra.api.main" SPECTRA_BACKEND_DIR=../backend npm run tauri dev
-```
-Add `http://<cloud-ip>:8765` to `connect-src`/`img-src` in `src-tauri/tauri.conf.json` for the cloud build.
-`tauri build` needs icons: `npx tauri icon path/to/logo.png`.
-
-## 5. Before going on stage
-- `pytest backend/tests`
-- `python -m scripts.bench_latency --scene <id> -n 1000`, and paste the table into `EVAL_REPORT.md`
-- Click a cloud, a roof, farmland and water on each demo scene, and check the class and reasons make sense
+## 7. Before going on stage
+- `pytest backend\tests` passes
+- Click a cloud, a roof, farmland and water on each demo scene
+- Warm up DeepSeek with one investigation (the first call after idle can take ~45 s while Modal starts)

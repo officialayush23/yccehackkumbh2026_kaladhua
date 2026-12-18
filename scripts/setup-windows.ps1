@@ -4,6 +4,15 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
+# keep every cache and download on the repo's drive (D:), nothing large on C:
+$cache = Join-Path $root "backend\data\.cache"
+New-Item -ItemType Directory -Force -Path $cache | Out-Null
+$env:PIP_CACHE_DIR = Join-Path $cache "pip"
+$env:npm_config_cache = Join-Path $cache "npm"
+$env:CARGO_TARGET_DIR = Join-Path $root "app\src-tauri\target"
+$env:TEMP = Join-Path $cache "tmp"; $env:TMP = $env:TEMP
+New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+
 Write-Host "== Python engine (backend\.venv)"
 Push-Location "$root\backend"
 if (-not (Test-Path ".venv")) { python -m venv .venv }
