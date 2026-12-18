@@ -1,6 +1,6 @@
 # SPECTRA evaluation report
 
-Generated 2026-12-18T13:08Z on Windows AMD64. All numbers below are computed by `python -m scripts.write_eval_report` from the ingested scenes listed at the end. Nothing is hand-entered.
+Generated 2026-12-18T13:21Z on Windows AMD64. All numbers below are computed by `python -m scripts.write_eval_report` from the ingested scenes listed at the end. Nothing is hand-entered.
 
 ## 1. Confounder rejection: water (Mission B)
 
@@ -98,14 +98,33 @@ Evaluation granule `EMIT_L1B_RAD_001_20260402T045251_2609203_002.nc` (north Guja
 | `002_20260402T045251_005394.tif` | 2435 | no | 0.000 | n/a | 0.000 | n/a |
 | `002_20260402T045251_005395.tif` | 2409 | no | 0.000 | n/a | 0.000 | n/a |
 
-**Deep-learning comparison: MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, run on a Modal GPU**, 161 s inference. Pretrained weights, no retraining. Same NASA plumes, same scoring:
+### Second detector: MAPL-EMIT (pretrained, not retrained or tuned by us)
 
-| detector | NASA plumes hit | plume F1 | mean window F1 | patches outside NASA plumes | r vs NASA enhancement |
-|---|---|---|---|---|
-| SPECTRA matched filter (calibrated) | 0 / 2 | 0.000 | 0.000 | 4 | 0.553 |
-| MAPL-EMIT | 0 / 2 | 0.000 | 0.000 | 0 | 0.044 |
+MAPL's enhancement output is the model's predicted plume concentration: about 0 away from plumes, so it is a different quantity from NASA's matched-filter enhancement (noisy, about ±900 ppm·m). A whole-swath correlation is therefore only exploratory, and no MAE or bias is reported for MAPL. The comparison that counts is plume-level: NASA plume complexes hit and MAPL plumes outside them. Spectral vetting in MAPL adds metadata but removes nothing, so zero plumes means no candidate cluster formed.
 
-Reading this row: MAPL's enhancement output is its predicted plume concentration (non-negative, about 0 outside plumes), not a matched-filter enhancement like NASA L2B (about ±900 ppm·m with noise), so a low correlation is expected and is not a skill measure. The fair test is plumes hit: MAPL's candidate stage proposed patches on this granule, but its vetting kept none. Pretrained weights, no retraining or threshold tuning on our side.
+**Held-out evaluation granule** · MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, pretrained, run on a Modal T4 GPU (gpu='T4' in services/mapl/modal_app.py), 161 s inference. Grid check: MAPL arrays, L1B GLT grid and NASA L2B share shape and affine (max difference 0.0e+00).
+
+| stage | count |
+|---|---|
+| MAPL candidates (tile slots with plume probability > 0.4 over ≥ 100 px) | 95 |
+| MAPL plumes after clustering (≥ 6 agreeing candidates) | 0 |
+| of those, overlapping a NASA plume complex | 0 |
+| NASA plume complexes hit | 0 / 2 |
+
+Raw MAPL output (unitless; not converted to ppm·m because its scale is unverified): median inside NASA plumes 1.42, 99th percentile elsewhere 0.312. Exploratory Pearson r with NASA enhancement: whole swath 0.044, inside NASA plume windows 0.228.
+
+**Calibration granule (reported separately; SPECTRA's settings were chosen here)** · MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, pretrained, run on a Modal T4 GPU (gpu='T4' in services/mapl/modal_app.py), 172 s inference. Grid check: MAPL arrays, L1B GLT grid and NASA L2B share shape and affine (max difference 0.0e+00).
+
+| stage | count |
+|---|---|
+| MAPL candidates (tile slots with plume probability > 0.4 over ≥ 100 px) | 380 |
+| MAPL plumes after clustering (≥ 6 agreeing candidates) | 4 |
+| of those, overlapping a NASA plume complex | 3 |
+| NASA plume complexes hit | 2 / 2 |
+
+Raw MAPL output (unitless; not converted to ppm·m because its scale is unverified): median inside NASA plumes 2.1, 99th percentile elsewhere 0.629. Exploratory Pearson r with NASA enhancement: whole swath 0.145, inside NASA plume windows 0.583.
+
+Open question: MAPL's own vetting code treats this output as ppm·m (background threshold 30), yet inside NASA plumes it reads about 1–4 on these granules where NASA reads about 350–500 ppm·m. Until that is explained (input scaling, model version, or a different convention), MAPL results here are unverified and are not used to support or contradict SPECTRA.
 
 
 ## Data provenance
