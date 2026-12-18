@@ -95,8 +95,12 @@ def markdown(b: dict) -> str:
          f"Assessed crop pixels (clear, canopy, active across dates; no land-cover map used): **{b['assessed']:,}** ({_ha(b['assessed'])}) of {b['pixels_total']:,} in the area. "
          f"Severity is the red-edge NDRE robust z-score against all assessed fields on the same date.", "",
          "| severity | pixels | area |", "|---|---|---|"]
+    meaning = {"severe": "far below other fields today: visit first", "moderate": "clearly below: visit this week",
+               "watch": "slightly below: re-check next clear date", "healthy": "within the normal range"}
+    L[-2] = "| severity | pixels | area | what it means |"
+    L[-1] = "|---|---|---|---|"
     for k in ("severe", "moderate", "watch", "healthy"):
-        L.append(f"| {k} | {sc[k]:,} | {_ha(sc[k])} |")
+        L.append(f"| {k} | {sc[k]:,} | {_ha(sc[k])} | {meaning[k]} |")
     if b["trend"]:
         t = b["trend"]
         L += ["", f"**Trend vs {t['previous']}:** severe+moderate pixels {t['severe_or_moderate_before']:,} → {t['severe_or_moderate_now']:,}; "
@@ -128,7 +132,56 @@ def markdown(b: dict) -> str:
     return "\n".join(L) + "\n"
 
 
+def _inline(t: str) -> str:
+    import re
+    t = html.escape(t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    return re.sub(r"`(.+?)`", r"<code>\1</code>", t)
+
+
 def to_html(md: str, title: str) -> str:
+    """Small Markdown → HTML for the brief (headings, paragraphs, lists, tables), styled for print."""
+    out, table, lst = [], [], False
+
+    def flush_table():
+        nonlocal table
+        if table:
+            rows = [r for r in table if not set(r.replace("|", "").strip()) <= set("-: ")]
+            head, body = rows[0], rows[1:]
+            cell = lambda r, tag: "".join(f"<{tag}>{_inline(c.strip())}</{tag}>" for c in r.strip().strip("|").split("|"))  # noqa: E731
+            out.append("<table><thead><tr>" + cell(head, "th") + "</tr></thead><tbody>"
+                       + "".join("<tr>" + cell(r, "td") + "</tr>" for r in body) + "</tbody></table>")
+            table = []
+
+    for line in md.splitlines():
+        if line.startswith("|"):
+            table.append(line)
+            continue
+        flush_table()
+        if lst and not line.startswith("- "):
+            out.append("</ul>")
+            lst = False
+        if line.startswith("# "):
+            out.append(f"<h1>{_inline(line[2:])}</h1>")
+        elif line.startswith("## "):
+            out.append(f"<h2>{_inline(line[3:])}</h2>")
+        elif line.startswith("- "):
+            if not lst:
+                out.append("<ul>")
+                lst = True
+            out.append(f"<li>{_inline(line[2:])}</li>")
+        elif line.strip():
+            out.append(f"<p>{_inline(line)}</p>")
+    flush_table()
+    if lst:
+        out.append("</ul>")
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>{html.escape(title)}</title>
-<style>body{{font:14px/1.55 'Segoe UI',system-ui,sans-serif;max-width:860px;margin:40px auto;color:#111}}pre{{white-space:pre-wrap;font:inherit}}
-@media print{{button{{display:none}}}}</style></head><body><button onclick="print()">Save as PDF</button><pre>{html.escape(md)}</pre></body></html>"""
+<style>
+body{{font:14px/1.55 'Segoe UI',system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 24px;color:#111}}
+h1{{font-weight:400;font-size:26px;letter-spacing:-.02em;margin:0 0 6px}} h2{{font-size:16px;margin:26px 0 8px;padding-top:14px;border-top:1px solid #ECECEC}}
+p,li{{color:#333}} table{{border-collapse:collapse;width:100%;margin:6px 0 10px;font-variant-numeric:tabular-nums}}
+th,td{{text-align:left;padding:6px 10px;border-bottom:1px solid #ECECEC}} th{{color:#757575;font-weight:500;font-size:12.5px}}
+code{{font:12px Consolas,monospace;background:#F5F5F5;padding:1px 4px;border-radius:4px}}
+button{{position:fixed;top:16px;right:16px;border:0;border-radius:999px;background:#111;color:#fff;padding:8px 16px;cursor:pointer}}
+@media print{{button{{display:none}} body{{margin:0}}}}
+</style></head><body><button onclick="print()">Save as PDF</button>{"".join(out)}</body></html>"""
