@@ -22,6 +22,11 @@ try {
     & $py -m spectra.ingest.sentinel2 --bbox 79.0 21.05 79.12 21.17 --start 2026-10-01 --end 2026-12-16 --max-cloud 15 -n 12; Check "Sentinel-2 ingest"
   } else { Write-Host "already have $s2 Sentinel-2 scenes" }
 
+  Write-Host "   plus one date WITH clouds, for the live stage test (clouds, roofs and farmland in one swath)"
+  if (-not (Test-Path "data\cloudy-date.txt")) {
+    & $py -m spectra.ingest.sentinel2 --bbox 79.0 21.05 79.12 21.17 --start 2026-06-01 --end 2026-12-16 --with-clouds | Tee-Object -FilePath "data\cloudy-date.txt"; Check "cloudy Sentinel-2 date"
+  } else { Get-Content "data\cloudy-date.txt" | Select-Object -Last 1 }
+
   Step 3 "ESA WorldCover labels for every scene"
   & $py -c "from spectra.config import settings; from spectra.ingest import worldcover; [worldcover.attach(d.name) for d in settings.scenes_dir.iterdir() if (d/'meta.json').exists() and not (d/'worldcover.npy').exists()]; print('worldcover ok')"; Check "WorldCover"
 

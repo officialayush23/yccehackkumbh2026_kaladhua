@@ -29,14 +29,14 @@ Q_CLOUD, Q_CIRRUS, Q_WATER, Q_DILATED, Q_AGG, Q_SHADOW, Q_SNOW, Q_NODATA = 1, 2,
 SCL_MAP = {0: Q_NODATA, 1: Q_NODATA, 3: Q_SHADOW, 6: Q_WATER, 8: Q_CLOUD, 9: Q_CLOUD, 10: Q_CIRRUS, 11: Q_SNOW}
 
 
-def search(bbox, start: str, end: str, max_cloud: float = 30, limit: int = 20):
+def search(bbox, start: str, end: str, max_cloud: float = 30, limit: int = 20, min_cloud: float | None = None):
     import planetary_computer as pc
     import pystac_client
 
     cat = pystac_client.Client.open(STAC, modifier=pc.sign_inplace)
     items = cat.search(
         collections=["sentinel-2-l2a"], bbox=bbox, datetime=f"{start}/{end}",
-        query={"eo:cloud_cover": {"lt": max_cloud}}, max_items=limit, sortby=[{"field": "properties.eo:cloud_cover", "direction": "asc"}],
+        query={"eo:cloud_cover": {"lt": max_cloud, **({"gt": min_cloud} if min_cloud is not None else {})}}, max_items=limit, sortby=[{"field": "properties.eo:cloud_cover", "direction": "asc"}],
     ).item_collection()
     return list(items)
 
@@ -53,6 +53,28 @@ def _read(href: str, bounds_utm, shape, resampling):
     with rasterio.open(href) as src:
         win = from_bounds(*bounds_utm, transform=src.transform)
         return src.read(1, window=win, out_shape=shape, resampling=resampling, boundless=True, fill_value=0)
+
+
+def bbox_cloud_fraction(item, bbox) -> float:
+    """Cloud + cirrus share inside the bbox from SCL alone (one small band, before a full ingest)."""
+    crs = f"EPSG:{item.properties['proj:epsg']}" if "proj:epsg" in item.properties else item.properties["proj:code"]
+    x0, y0, x1, y1 = transform_bounds("EPSG:4326", crs, *bbox)
+    shape = (max(1, int((y1 - y0) / 60)), max(1, int((x1 - x0) / 60)))
+    scl = _read(item.assets["SCL"].href, (x0, y0, x1, y1), shape, Resampling.nearest)
+    valid = scl > 0
+    return float(np.isin(scl, [8, 9, 10])[valid].mean()) if valid.any() else 0.0
+
+
+def find_cloudy(bbox, start, end, lo=0.05, hi=0.6, limit=40):
+    """A date whose bbox has some clouds but is mostly visible: the live-stage test needs clouds,
+    roofs and farmland in the same swath."""
+    items = covering(search(bbox, start, end, max_cloud=70, limit=limit, min_cloud=5), bbox)
+    for it in sorted(items, key=lambda i: abs(i.properties["eo:cloud_cover"] - 25)):
+        f = bbox_cloud_fraction(it, bbox)
+        print(f"  {it.id}: {f * 100:.1f}% cloud in the area")
+        if lo <= f <= hi:
+            return it
+    return None
 
 
 def ingest_item(item, bbox, scene_id: str | None = None) -> str:
@@ -102,7 +124,16 @@ def main():
     ap.add_argument("--end", required=True)
     ap.add_argument("--max-cloud", type=float, default=30)
     ap.add_argument("-n", type=int, default=1, help="how many of the clearest scenes to ingest")
+    ap.add_argument("--with-clouds", action="store_true",
+                    help="ingest ONE date with 5-60%% cloud inside the bbox (demo/live test: clouds, roofs and farms together)")
     a = ap.parse_args()
+    if a.with_clouds:
+        it = find_cloudy(tuple(a.bbox), a.start, a.end)
+        if it is None:
+            raise SystemExit("no date with 5-60% cloud over this area in that window; widen --start/--end")
+        print("ingesting cloudy date", it.id)
+        print("->", ingest_item(it, tuple(a.bbox)))
+        return
     items = covering(search(a.bbox, a.start, a.end, a.max_cloud, limit=40), a.bbox)
     if not items:
         raise SystemExit("no single Sentinel-2 tile fully covers this bbox; shrink or shift it")
