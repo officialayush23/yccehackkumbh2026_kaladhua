@@ -1,0 +1,96 @@
+"""Derived map layers written as Cloud-Optimised GeoTIFFs for fast tiling.
+
+Layers are computed block by block from the memmap cube and are real band math
+on the ingested scene, never pre-rendered pictures.
+"""
+from __future__ import annotations
+
+import numpy as np
+import rasterio
+from rasterio.enums import Resampling
+from rasterio.transform import Affine
+
+from ..config import settings
+from ..store import SceneMeta
+
+RGB_NM = (650.0, 560.0, 470.0)
+FALSE_NM = (860.0, 650.0, 560.0)
+SWIR_NM = (2200.0, 860.0, 650.0)
+
+
+def band_index(wavelengths, nm: float) -> int:
+    return int(np.argmin(np.abs(np.asarray(wavelengths) - nm)))
+
+
+def _profile(meta: SceneMeta, count: int, dtype: str):
+    gt = meta.geotransform
+    return dict(
+        driver="GTiff",
+        height=meta.shape[0],
+        width=meta.shape[1],
+        count=count,
+        dtype=dtype,
+        crs=meta.crs,
+        transform=Affine(gt[1], gt[2], gt[0], gt[4], gt[5], gt[3]),
+        tiled=True,
+        blockxsize=256,
+        blockysize=256,
+        compress="deflate",
+        nodata=0 if dtype == "uint8" else np.nan,
+    )
+
+
+def _finish_cog(path):
+    with rasterio.open(path, "r+") as ds:
+        ds.build_overviews([2, 4, 8, 16], Resampling.average)
+        ds.update_tags(ns="rio_overview", resampling="average")
+
+
+def write_composite(scene_id: str, name: str, nms: tuple[float, float, float]) -> str:
+    root = settings.scenes_dir / scene_id
+    meta = SceneMeta.load(root / "meta.json")
+    cube = np.load(root / "cube.npy", mmap_mode="r")
+    idx = [band_index(meta.wavelengths, n) for n in nms]
+
+    # robust stretch from a strided sample, not the whole cube
+    sample = np.asarray(cube[::8, ::8][:, :, idx], dtype=np.float32)
+    lo = np.nanpercentile(sample, 2, axis=(0, 1))
+    hi = np.nanpercentile(sample, 98, axis=(0, 1))
+
+    path = root / f"{name}.tif"
+    with rasterio.open(path, "w", **_profile(meta, 3, "uint8")) as dst:
+        for r in range(0, meta.shape[0], 256):
+            blk = np.asarray(cube[r : r + 256][:, :, idx], dtype=np.float32)
+            scaled = np.clip((blk - lo) / np.maximum(hi - lo, 1e-6), 0, 1) * 254 + 1
+            scaled[np.isnan(blk)] = 0
+            arr = np.moveaxis(scaled.astype(np.uint8), 2, 0)
+            dst.write(arr, window=((r, r + arr.shape[1]), (0, meta.shape[1])))
+    _finish_cog(path)
+    if name not in meta.layers:
+        meta.layers.append(name)
+        meta.save(root / "meta.json")
+    return str(path)
+
+
+def write_index(scene_id: str, name: str, fn) -> str:
+    """fn(block[h,w,b], wavelengths) -> float32[h,w]"""
+    root = settings.scenes_dir / scene_id
+    meta = SceneMeta.load(root / "meta.json")
+    cube = np.load(root / "cube.npy", mmap_mode="r")
+    path = root / f"{name}.tif"
+    with rasterio.open(path, "w", **_profile(meta, 1, "float32")) as dst:
+        for r in range(0, meta.shape[0], 256):
+            blk = np.asarray(cube[r : r + 256], dtype=np.float32)
+            out = fn(blk, meta.wavelengths).astype(np.float32)
+            dst.write(out[None], window=((r, r + out.shape[0]), (0, meta.shape[1])))
+    _finish_cog(path)
+    if name not in meta.layers:
+        meta.layers.append(name)
+        meta.save(root / "meta.json")
+    return str(path)
+
+
+def write_rgb_cog(scene_id: str):
+    write_composite(scene_id, "rgb", RGB_NM)
+    write_composite(scene_id, "falsecolor", FALSE_NM)
+    write_composite(scene_id, "swir", SWIR_NM)
