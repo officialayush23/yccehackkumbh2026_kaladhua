@@ -39,6 +39,10 @@ fn spawn_backend() -> Option<Child> {
     };
     let mut c = Command::new(prog);
     c.args(args).current_dir(dir);
+    // PostGIS installs set these to an old PROJ database that breaks rasterio
+    for v in ["PROJ_LIB", "PROJ_DATA", "GDAL_DATA"] {
+        c.env_remove(v);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
