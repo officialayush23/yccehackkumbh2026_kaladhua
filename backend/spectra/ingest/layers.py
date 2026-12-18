@@ -118,3 +118,46 @@ MISSION_INDICES = {
 def write_mission_indices(scene_id: str):
     for name, (a, b) in MISSION_INDICES.items():
         write_index(scene_id, name, _nd_fn(a, b))
+
+
+QUALITY_COLORS = {  # SPECTRA quality bit -> RGB (0,0,0 = transparent)
+    1: (0, 200, 255),      # cloud: cyan, so it stands out over a white cloud in true colour
+    2: (160, 235, 255),    # cirrus
+    32: (130, 60, 200),    # cloud shadow
+    4: (0, 60, 150),       # water
+    128: (0, 0, 0),        # no data stays transparent
+}
+SEVERITY_COLORS = {1: (46, 125, 50), 2: (253, 216, 53), 3: (245, 124, 0), 4: (198, 40, 40)}  # healthy, watch, moderate, severe
+
+
+def _write_rgb(scene_id: str, name: str, rgb: np.ndarray) -> str:
+    root = settings.scenes_dir / scene_id
+    meta = SceneMeta.load(root / "meta.json")
+    path = root / f"{name}.tif"
+    with rasterio.open(path, "w", **_profile(meta, 3, "uint8")) as dst:
+        dst.write(np.moveaxis(rgb, 2, 0))
+    _finish_cog(path)
+    return str(path)
+
+
+def write_quality(scene_id: str) -> str:
+    """Cloud / cirrus / shadow / water as a coloured overlay (clear land transparent)."""
+    q = np.load(settings.scenes_dir / scene_id / "mask.npy")
+    rgb = np.zeros((*q.shape, 3), np.uint8)
+    for bit in (4, 32, 2, 1):  # later wins: cloud drawn over water
+        rgb[(q & bit) > 0] = QUALITY_COLORS[bit]
+    return _write_rgb(scene_id, "quality", rgb)
+
+
+def write_severity(scene_id: str) -> str:
+    """Crop severity classes for one Sentinel-2 date (needs the other dates for multi-date differencing)."""
+    from ..science import temporal
+
+    sev = temporal.severity_map(scene_id)["severity"]
+    rgb = np.zeros((*sev.shape, 3), np.uint8)
+    for k, c in SEVERITY_COLORS.items():
+        rgb[sev == k] = c
+    return _write_rgb(scene_id, "severity", rgb)
+
+
+VIRTUAL_LAYERS = {"quality": write_quality, "severity": write_severity}
