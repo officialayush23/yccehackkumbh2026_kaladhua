@@ -85,13 +85,26 @@ def quality_gate(state: AgentState):
 
 
 def fan_out(state: AgentState):
-    if not state.get("scenes"):
-        return "evidence"
+    p = state["plan"]
     sends = []
-    for m in state["plan"]["missions"]:
-        for s in state["scenes"]:
+    for m in p["missions"]:
+        if m == "methane":
+            sends.append(Send("run_methane", {"bbox": p["bbox"], "date_start": p.get("date_start"), "date_end": p.get("date_end")}))
+            continue
+        for s in state.get("scenes", []):
             sends.append(Send(f"run_{m}", {"scene_id": s["scene_id"]}))
-    return sends
+    return sends or "evidence"
+
+
+def run_methane_records(payload: dict):
+    """Methane: read the plume records written by the MAPL-EMIT pipeline for this area (no model runs here)."""
+    t0 = time.perf_counter()
+    try:
+        r = tools.jsonable(tools.methane_records(payload["bbox"], payload.get("date_start"), payload.get("date_end")))
+        detail = {k: r.get(k) for k in ("passes_scored", "confirmed", "candidates", "status")}
+        return {"results": [r], "log": [_step("run_methane", "completed", detail, t0)]}
+    except Exception as e:
+        return {"log": [_step("run_methane", "failed", str(e), t0)]}
 
 
 def _engine(name):
@@ -135,14 +148,14 @@ def evidence(state: AgentState):
         "confounders": state.get("confounders", {}),
         "temporal": state.get("temporal", {}),
     }
-    status = "completed" if ev["scenes"] else "inconclusive"
+    status = "completed" if ev["scenes"] or ev["results"] else "inconclusive"
     return {"evidence": ev, "log": [_step("evidence", status, {"n_results": len(ev["results"])}, t0)]}
 
 
 def write_report(state: AgentState):
     t0 = time.perf_counter()
     facts = state["evidence"]
-    if not facts["scenes"]:
+    if not facts["scenes"] and not facts["results"]:
         text = "Inconclusive: no usable ingested scenes cover this region and date range."
     else:
         try:
@@ -159,8 +172,9 @@ def build(checkpointer=None):
     g.add_node("approval_gate", approval_gate)
     g.add_node("discover", discover)
     g.add_node("quality_gate", quality_gate)
-    for m in ("agriculture", "water", "methane"):
+    for m in ("agriculture", "water"):
         g.add_node(f"run_{m}", _engine(m))
+    g.add_node("run_methane", run_methane_records)
     g.add_node("confounders", confounders)
     g.add_node("temporal", temporal)
     g.add_node("evidence", evidence)

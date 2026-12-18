@@ -1,3 +1,4 @@
+import { Ch4Product } from "@/components/ch4-product"
 import * as React from "react"
 import { RefreshCwIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -167,6 +168,7 @@ function Models({ d }: { d: any }) {
         </div>
         <div className="flex flex-col gap-2">
           <b>Methane: detectors tested on regions none of them trained on</b>
+          <Ch4Product />
           {md ? (
             <>
               <span className="text-ink-2">{md.test}. Thresholds were chosen on Mumbai scenes, then frozen.</span>

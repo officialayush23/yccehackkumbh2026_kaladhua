@@ -1,0 +1,1466 @@
+{
+ "items": [
+  {
+   "granule": "20230123T085311_2302306_002",
+   "aoi": [
+    91.39229,
+    24.415200000000002,
+    91.79229000000001,
+    24.8552
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230123T085311_000583"
+   ]
+  },
+  {
+   "granule": "20230131T053924_2303104_003",
+   "aoi": [
+    94.48680999999999,
+    26.574370000000002,
+    94.88681,
+    27.01437
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230131T053924_000600"
+   ]
+  },
+  {
+   "granule": "20230131T053936_2303104_004",
+   "aoi": [
+    95.24539,
+    27.14913,
+    95.64539,
+    27.589129999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230131T053936_000601"
+   ]
+  },
+  {
+   "granule": "20230203T062256_2303405_002",
+   "aoi": [
+    68.84951,
+    28.72378,
+    69.24951,
+    29.16378
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230203T062256_000614"
+   ]
+  },
+  {
+   "granule": "20230214T103422_2304507_031",
+   "aoi": [
+    69.535975,
+    26.86826,
+    69.935975,
+    27.308259999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230214T103422_000637",
+    "EMIT_L2B_CH4PLM_002_20230214T103422_000638"
+   ]
+  },
+  {
+   "granule": "20230214T103457_2304507_034",
+   "aoi": [
+    71.3736,
+    25.68348,
+    71.7736,
+    26.123479999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230214T103457_000636"
+   ]
+  },
+  {
+   "granule": "20230218T085651_2304906_034",
+   "aoi": [
+    69.59318499999999,
+    28.201335,
+    69.993185,
+    28.641334999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230218T085651_000656",
+    "EMIT_L2B_CH4PLM_002_20230218T085651_000657"
+   ]
+  },
+  {
+   "granule": "20230218T085703_2304906_035",
+   "aoi": [
+    69.61026,
+    27.74125,
+    70.01026,
+    28.18125
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230218T085703_000655"
+   ]
+  },
+  {
+   "granule": "20230218T085739_2304906_038",
+   "aoi": [
+    71.37306,
+    25.680770000000003,
+    71.77306,
+    26.12077
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230218T085739_000654"
+   ]
+  },
+  {
+   "granule": "20230226T054714_2305704_022",
+   "aoi": [
+    68.84788,
+    28.72269,
+    69.24788000000001,
+    29.162689999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230226T054714_000748"
+   ]
+  },
+  {
+   "granule": "20230324T094919_2308307_001",
+   "aoi": [
+    83.0213,
+    26.53695,
+    83.4213,
+    26.97695
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230324T094919_000757"
+   ]
+  },
+  {
+   "granule": "20230324T094943_2308307_003",
+   "aoi": [
+    83.29567,
+    27.54767,
+    83.69567,
+    27.987669999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230324T094943_000758"
+   ]
+  },
+  {
+   "granule": "20230331T072349_2309005_001",
+   "aoi": [
+    72.61044,
+    20.892860000000002,
+    73.01044,
+    21.33286
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230331T072349_000784"
+   ]
+  },
+  {
+   "granule": "20230421T082638_2311106_035",
+   "aoi": [
+    69.61189,
+    27.747220000000002,
+    70.01189000000001,
+    28.18722
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230421T082638_000836"
+   ]
+  },
+  {
+   "granule": "20230502T042258_2312203_008",
+   "aoi": [
+    68.49489,
+    25.575580000000002,
+    68.89489,
+    26.01558
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230502T042258_000905"
+   ]
+  },
+  {
+   "granule": "20230502T042310_2312203_009",
+   "aoi": [
+    68.49489,
+    25.575580000000002,
+    68.89489,
+    26.01558
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230502T042258_000905"
+   ]
+  },
+  {
+   "granule": "20230606T053523_2315704_006",
+   "aoi": [
+    69.61243,
+    27.76511,
+    70.01243000000001,
+    28.205109999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230606T053523_000936"
+   ]
+  },
+  {
+   "granule": "20230610T035759_2316103_008",
+   "aoi": [
+    74.21382,
+    31.404030000000002,
+    74.61382,
+    31.84403
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230610T035759_000952"
+   ]
+  },
+  {
+   "granule": "20230619T080347_2317005_036",
+   "aoi": [
+    86.60166,
+    25.741500000000002,
+    87.00166,
+    26.1815
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230619T080347_001158"
+   ]
+  },
+  {
+   "granule": "20230628T053236_2317904_026",
+   "aoi": [
+    69.384695,
+    27.83452,
+    69.784695,
+    28.27452
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230628T053236_000078",
+    "EMIT_L2B_CH4PLM_002_20230628T053236_000080"
+   ]
+  },
+  {
+   "granule": "20230628T053248_2317904_027",
+   "aoi": [
+    69.61026,
+    27.747220000000002,
+    70.01026,
+    28.18722
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230628T053236_000080"
+   ]
+  },
+  {
+   "granule": "20230628T053324_2317904_030",
+   "aoi": [
+    71.36981,
+    25.68836,
+    71.76981,
+    26.128359999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230628T053324_000081"
+   ]
+  },
+  {
+   "granule": "20230725T100532_2320607_008",
+   "aoi": [
+    69.61081,
+    27.747220000000002,
+    70.01081,
+    28.18722
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230725T100532_001582"
+   ]
+  },
+  {
+   "granule": "20230901T035204_2324403_014",
+   "aoi": [
+    69.60972,
+    27.75155,
+    70.00972,
+    28.19155
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230901T035204_002022"
+   ]
+  },
+  {
+   "granule": "20230929T074459_2327205_006",
+   "aoi": [
+    71.37089,
+    25.68131,
+    71.77089000000001,
+    26.121309999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20230929T074459_001712"
+   ]
+  },
+  {
+   "granule": "20231003T060928_2327604_006",
+   "aoi": [
+    71.37469,
+    25.68239,
+    71.77469,
+    26.12239
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231003T060928_001601"
+   ]
+  },
+  {
+   "granule": "20231006T052152_2327904_008",
+   "aoi": [
+    68.90265,
+    28.69829,
+    69.30265,
+    29.138289999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231006T052152_002599"
+   ]
+  },
+  {
+   "granule": "20231029T031032_2330202_009",
+   "aoi": [
+    95.83209,
+    27.17679,
+    96.23209,
+    27.616789999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231029T031032_001939"
+   ]
+  },
+  {
+   "granule": "20231030T035533_2330303_005",
+   "aoi": [
+    76.94775,
+    28.52207,
+    77.34775,
+    28.962069999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231030T035533_001942"
+   ]
+  },
+  {
+   "granule": "20231030T035545_2330303_006",
+   "aoi": [
+    77.030445,
+    28.30273,
+    77.430445,
+    28.742729999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231030T035545_001941",
+    "EMIT_L2B_CH4PLM_002_20231030T035545_001943"
+   ]
+  },
+  {
+   "granule": "20231125T092220_2332906_007",
+   "aoi": [
+    69.61026,
+    27.74776,
+    70.01026,
+    28.187759999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231125T092220_001970"
+   ]
+  },
+  {
+   "granule": "20231217T092625_2335106_007",
+   "aoi": [
+    71.37306,
+    25.682940000000002,
+    71.77306,
+    26.12294
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231217T092625_002159"
+   ]
+  },
+  {
+   "granule": "20231225T043707_2335903_008",
+   "aoi": [
+    95.07567,
+    27.11009,
+    95.47567000000001,
+    27.550089999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231225T043707_002351"
+   ]
+  },
+  {
+   "granule": "20231225T043719_2335903_009",
+   "aoi": [
+    95.07567,
+    27.11009,
+    95.47567000000001,
+    27.550089999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20231225T043707_002351"
+   ]
+  },
+  {
+   "granule": "20240125T090838_2402506_003",
+   "aoi": [
+    68.49869,
+    25.57666,
+    68.89869,
+    26.016659999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240125T090838_002235"
+   ]
+  },
+  {
+   "granule": "20240214T092609_2404506_023",
+   "aoi": [
+    79.9078,
+    26.15251,
+    80.3078,
+    26.592509999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240214T092609_002696"
+   ]
+  },
+  {
+   "granule": "20240215T084006_2404606_023",
+   "aoi": [
+    89.42018999999999,
+    22.36231,
+    89.82019,
+    22.80231
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240215T084006_002745"
+   ]
+  },
+  {
+   "granule": "20240224T060941_2405504_008",
+   "aoi": [
+    69.5414,
+    27.753455000000002,
+    69.9414,
+    28.193455
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240224T060941_002818",
+    "EMIT_L2B_CH4PLM_002_20240224T060941_002820"
+   ]
+  },
+  {
+   "granule": "20240224T061016_2405504_011",
+   "aoi": [
+    71.37252,
+    25.68239,
+    71.77252,
+    26.12239
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240224T061016_002823"
+   ]
+  },
+  {
+   "granule": "20240228T030250_2405902_008",
+   "aoi": [
+    94.48734999999999,
+    26.57545,
+    94.88735,
+    27.015449999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240228T030250_002798"
+   ]
+  },
+  {
+   "granule": "20240228T043521_2405903_003",
+   "aoi": [
+    69.60755,
+    27.7483,
+    70.00755000000001,
+    28.188299999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240228T043521_002794"
+   ]
+  },
+  {
+   "granule": "20240228T043557_2405903_006",
+   "aoi": [
+    71.37252,
+    25.68239,
+    71.77252,
+    26.12239
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240228T043557_002797"
+   ]
+  },
+  {
+   "granule": "20240301T030259_2406102_002",
+   "aoi": [
+    85.88537,
+    23.46195,
+    86.28537,
+    23.90195
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240301T030259_005475"
+   ]
+  },
+  {
+   "granule": "20240323T100659_2408307_001",
+   "aoi": [
+    68.37235,
+    24.57787,
+    68.77235,
+    25.01787
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240323T100659_002950"
+   ]
+  },
+  {
+   "granule": "20240327T070034_2408705_007",
+   "aoi": [
+    95.27521,
+    27.23969,
+    95.67521,
+    27.679689999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240327T070034_002991"
+   ]
+  },
+  {
+   "granule": "20240330T060707_2409004_005",
+   "aoi": [
+    77.44769,
+    12.885169999999999,
+    77.84769,
+    13.32517
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240330T060707_006021"
+   ]
+  },
+  {
+   "granule": "20240418T084009_2410906_015",
+   "aoi": [
+    68.91512,
+    28.701,
+    69.31512000000001,
+    29.141
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240418T084009_003521"
+   ]
+  },
+  {
+   "granule": "20240418T084020_2410906_016",
+   "aoi": [
+    69.61081,
+    27.752100000000002,
+    70.01081,
+    28.1921
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240418T084020_004099"
+   ]
+  },
+  {
+   "granule": "20240427T043420_2411803_017",
+   "aoi": [
+    78.38141999999999,
+    28.13925,
+    78.78142,
+    28.57925
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240427T043420_003159"
+   ]
+  },
+  {
+   "granule": "20240429T043310_2412003_006",
+   "aoi": [
+    72.3686,
+    22.76085,
+    72.7686,
+    23.20085
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240429T043310_003158"
+   ]
+  },
+  {
+   "granule": "20240612T105308_2416407_003",
+   "aoi": [
+    69.389305,
+    27.792225000000002,
+    69.789305,
+    28.232225
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240612T105308_003310",
+    "EMIT_L2B_CH4PLM_002_20240612T105308_003311"
+   ]
+  },
+  {
+   "granule": "20240721T104340_2420307_007",
+   "aoi": [
+    69.61081,
+    27.7483,
+    70.01081,
+    28.188299999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20240721T104340_003348"
+   ]
+  },
+  {
+   "granule": "20241017T083946_2429106_009",
+   "aoi": [
+    69.61081,
+    27.74776,
+    70.01081,
+    28.187759999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20241017T083946_003674"
+   ]
+  },
+  {
+   "granule": "20241216T085204_2435106_003",
+   "aoi": [
+    69.16563,
+    27.83343,
+    69.56563,
+    28.273429999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20241216T085204_003819"
+   ]
+  },
+  {
+   "granule": "20241216T085215_2435106_004",
+   "aoi": [
+    69.60972,
+    27.74667,
+    70.00972,
+    28.18667
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20241216T085215_003820"
+   ]
+  },
+  {
+   "granule": "20241216T085254_2435106_006",
+   "aoi": [
+    71.3736,
+    25.68185,
+    71.7736,
+    26.12185
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20241216T085254_003821"
+   ]
+  },
+  {
+   "granule": "20241216T085543_2435106_008",
+   "aoi": [
+    78.38575,
+    17.29623,
+    78.78575000000001,
+    17.73623
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20241216T085543_003822"
+   ]
+  },
+  {
+   "granule": "20250127T072543_2502705_003",
+   "aoi": [
+    68.466695,
+    25.622205,
+    68.866695,
+    26.062205
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250127T072543_003844",
+    "EMIT_L2B_CH4PLM_002_20250127T072543_003845"
+   ]
+  },
+  {
+   "granule": "20250127T072607_2502705_005",
+   "aoi": [
+    69.55116,
+    26.919230000000002,
+    69.95116,
+    27.35923
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250127T072607_003846"
+   ]
+  },
+  {
+   "granule": "20250128T063647_2502805_005",
+   "aoi": [
+    72.36697,
+    22.761390000000002,
+    72.76697,
+    23.20139
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250128T063647_005685"
+   ]
+  },
+  {
+   "granule": "20250128T063658_2502805_006",
+   "aoi": [
+    72.36697,
+    22.761390000000002,
+    72.76697,
+    23.20139
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250128T063647_005685"
+   ]
+  },
+  {
+   "granule": "20250202T041108_2503303_009",
+   "aoi": [
+    81.85821,
+    25.316390000000002,
+    82.25821,
+    25.75639
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250202T041108_003986"
+   ]
+  },
+  {
+   "granule": "20250203T045911_2503404_013",
+   "aoi": [
+    70.56947,
+    31.60303,
+    70.96947,
+    32.04303
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250203T045911_003983"
+   ]
+  },
+  {
+   "granule": "20250203T045947_2503404_016",
+   "aoi": [
+    72.90161499999999,
+    33.318385000000006,
+    73.301615,
+    33.758385000000004
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250203T045947_003984",
+    "EMIT_L2B_CH4PLM_002_20250203T045947_003985"
+   ]
+  },
+  {
+   "granule": "20250214T091121_2504506_009",
+   "aoi": [
+    78.39009,
+    17.30219,
+    78.79009,
+    17.742189999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250214T091121_004318"
+   ]
+  },
+  {
+   "granule": "20250218T073025_2504905_004",
+   "aoi": [
+    69.38740499999999,
+    27.79114,
+    69.78740499999999,
+    28.231139999999996
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250218T073025_005472",
+    "EMIT_L2B_CH4PLM_002_20250218T073025_005977"
+   ]
+  },
+  {
+   "granule": "20250221T064651_2505205_014",
+   "aoi": [
+    77.44986,
+    12.8895,
+    77.84986,
+    13.329500000000001
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250221T064651_005423"
+   ]
+  },
+  {
+   "granule": "20250325T071934_2508405_011",
+   "aoi": [
+    80.039565,
+    12.83311,
+    80.439565,
+    13.27311
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250325T071934_003898",
+    "EMIT_L2B_CH4PLM_002_20250325T071934_003899"
+   ]
+  },
+  {
+   "granule": "20250325T085736_2508406_011",
+   "aoi": [
+    69.54411,
+    27.785175000000002,
+    69.94411000000001,
+    28.225175
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250325T085736_003895",
+    "EMIT_L2B_CH4PLM_002_20250325T085736_003896"
+   ]
+  },
+  {
+   "granule": "20250327T071944_2508605_006",
+   "aoi": [
+    73.54253,
+    19.715130000000002,
+    73.94253,
+    20.15513
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250327T071944_004380"
+   ]
+  },
+  {
+   "granule": "20250328T063400_2508704_019",
+   "aoi": [
+    84.7456,
+    24.59197,
+    85.1456,
+    25.031969999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250328T063400_004401"
+   ]
+  },
+  {
+   "granule": "20250329T071942_2508805_005",
+   "aoi": [
+    68.43037,
+    25.66504,
+    68.83037,
+    26.10504
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250329T071942_004412"
+   ]
+  },
+  {
+   "granule": "20250330T045744_2508903_006",
+   "aoi": [
+    94.21406,
+    21.73386,
+    94.61406000000001,
+    22.173859999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250330T045744_003933"
+   ]
+  },
+  {
+   "granule": "20250330T063101_2508904_002",
+   "aoi": [
+    72.06929,
+    23.29793,
+    72.46929,
+    23.73793
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250330T063101_003931",
+    "EMIT_L2B_CH4PLM_002_20250330T063101_003932"
+   ]
+  },
+  {
+   "granule": "20250405T045701_2509503_005",
+   "aoi": [
+    70.98591,
+    33.07736,
+    71.38591000000001,
+    33.51736
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250405T045701_004452"
+   ]
+  },
+  {
+   "granule": "20250416T091112_2510606_018",
+   "aoi": [
+    68.46750999999999,
+    25.626,
+    68.86751,
+    26.066
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250416T091112_004137",
+    "EMIT_L2B_CH4PLM_002_20250416T091112_004138"
+   ]
+  },
+  {
+   "granule": "20250418T073559_2510805_026",
+   "aoi": [
+    76.95425999999999,
+    28.52532,
+    77.35426,
+    28.96532
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250418T073559_005905"
+   ]
+  },
+  {
+   "granule": "20250420T073538_2511005_019",
+   "aoi": [
+    68.46858999999999,
+    25.621940000000002,
+    68.86859,
+    26.06194
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250420T073538_004154",
+    "EMIT_L2B_CH4PLM_002_20250420T073538_004155"
+   ]
+  },
+  {
+   "granule": "20250422T055859_2511204_009",
+   "aoi": [
+    74.22412,
+    31.40512,
+    74.62412,
+    31.845119999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250422T055859_004210"
+   ]
+  },
+  {
+   "granule": "20250428T042649_2511803_006",
+   "aoi": [
+    72.36752,
+    22.763560000000002,
+    72.76752,
+    23.20356
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250428T042649_004465"
+   ]
+  },
+  {
+   "granule": "20250522T095810_2514207_007",
+   "aoi": [
+    69.56987,
+    27.751825000000004,
+    69.96987,
+    28.191825
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250522T095810_004504",
+    "EMIT_L2B_CH4PLM_002_20250522T095810_004505"
+   ]
+  },
+  {
+   "granule": "20250526T082228_2514606_006",
+   "aoi": [
+    69.54167,
+    27.753725000000003,
+    69.94167,
+    28.193725
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250526T082228_004244",
+    "EMIT_L2B_CH4PLM_002_20250526T082228_004245"
+   ]
+  },
+  {
+   "granule": "20250526T082401_2514606_008",
+   "aoi": [
+    74.22412,
+    31.40512,
+    74.62412,
+    31.845119999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250526T082401_005657"
+   ]
+  },
+  {
+   "granule": "20250530T064553_2515005_003",
+   "aoi": [
+    68.50031,
+    25.577740000000002,
+    68.90031,
+    26.01774
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250530T064553_005887"
+   ]
+  },
+  {
+   "granule": "20250531T055942_2515104_008",
+   "aoi": [
+    77.040475,
+    28.46432,
+    77.440475,
+    28.90432
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250531T055942_005332",
+    "EMIT_L2B_CH4PLM_002_20250531T055942_005884"
+   ]
+  },
+  {
+   "granule": "20250816T085028_2522806_024",
+   "aoi": [
+    68.49813999999999,
+    25.5772,
+    68.89814,
+    26.0172
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20250816T085028_004798"
+   ]
+  },
+  {
+   "granule": "20251020T070211_2529305_002",
+   "aoi": [
+    72.07363,
+    23.264580000000002,
+    72.47363,
+    23.70458
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20251020T070211_004968"
+   ]
+  },
+  {
+   "granule": "20251126T070016_2533004_014",
+   "aoi": [
+    72.3648,
+    22.76301,
+    72.76480000000001,
+    23.20301
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20251126T070016_004996"
+   ]
+  },
+  {
+   "granule": "20251203T030812_2533702_017",
+   "aoi": [
+    94.48789,
+    26.567320000000002,
+    94.88789,
+    27.00732
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20251203T030812_005002"
+   ]
+  },
+  {
+   "granule": "20251203T030824_2533702_018",
+   "aoi": [
+    95.112,
+    27.15293,
+    95.512,
+    27.59293
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20251203T030824_005226"
+   ]
+  },
+  {
+   "granule": "20251213T094420_2534707_004",
+   "aoi": [
+    68.49869,
+    25.5772,
+    68.89869,
+    26.0172
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20251213T094420_005281"
+   ]
+  },
+  {
+   "granule": "20251213T094554_2534707_012",
+   "aoi": [
+    72.60501,
+    20.890140000000002,
+    73.00501,
+    21.33014
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20251213T094554_005282"
+   ]
+  },
+  {
+   "granule": "20251215T080804_2534906_009",
+   "aoi": [
+    74.22140999999999,
+    31.40783,
+    74.62141,
+    31.84783
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20251215T080804_005279"
+   ]
+  },
+  {
+   "granule": "20260215T063238_2604605_011",
+   "aoi": [
+    95.13098,
+    27.15673,
+    95.53098,
+    27.596729999999997
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260215T063238_005120"
+   ]
+  },
+  {
+   "granule": "20260218T054909_2604904_020",
+   "aoi": [
+    94.46782999999999,
+    21.427500000000002,
+    94.86783,
+    21.8675
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260218T054909_005135"
+   ]
+  },
+  {
+   "granule": "20260219T050102_2605004_008",
+   "aoi": [
+    95.203905,
+    27.21556,
+    95.60390500000001,
+    27.655559999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260219T050102_005137",
+    "EMIT_L2B_CH4PLM_002_20260219T050102_005138"
+   ]
+  },
+  {
+   "granule": "20260219T050114_2605004_009",
+   "aoi": [
+    95.22804000000001,
+    27.037435000000002,
+    95.62804000000001,
+    27.477435
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260219T050114_005136",
+    "EMIT_L2B_CH4PLM_002_20260219T050114_005139"
+   ]
+  },
+  {
+   "granule": "20260222T055446_2605304_019",
+   "aoi": [
+    77.44552,
+    12.88354,
+    77.84552000000001,
+    13.323540000000001
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260222T055446_005163"
+   ]
+  },
+  {
+   "granule": "20260401T054158_2609104_014",
+   "aoi": [
+    74.20406,
+    31.29071,
+    74.60406,
+    31.73071
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260401T054158_005387"
+   ]
+  },
+  {
+   "granule": "20260402T031918_2609202_003",
+   "aoi": [
+    94.47,
+    21.434,
+    94.87,
+    21.874
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260402T031918_005379"
+   ]
+  },
+  {
+   "granule": "20260402T045251_2609203_002",
+   "aoi": [
+    72.1189,
+    23.227435,
+    72.5189,
+    23.667434999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260402T045251_005394",
+    "EMIT_L2B_CH4PLM_002_20260402T045251_005395"
+   ]
+  },
+  {
+   "granule": "20260402T045303_2609203_003",
+   "aoi": [
+    72.15062,
+    23.248853333333333,
+    72.55062000000001,
+    23.68885333333333
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260402T045251_005394",
+    "EMIT_L2B_CH4PLM_002_20260402T045251_005395",
+    "EMIT_L2B_CH4PLM_002_20260402T045303_005381"
+   ]
+  },
+  {
+   "granule": "20260416T082948_2610605_040",
+   "aoi": [
+    69.60972,
+    27.749930000000003,
+    70.00972,
+    28.18993
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260416T082948_005805"
+   ]
+  },
+  {
+   "granule": "20260420T065725_2611004_026",
+   "aoi": [
+    69.16508999999999,
+    27.83452,
+    69.56509,
+    28.27452
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260420T065725_005594"
+   ]
+  },
+  {
+   "granule": "20260420T070109_2611004_038",
+   "aoi": [
+    78.38847,
+    17.29406,
+    78.78847,
+    17.73406
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260420T070109_005595"
+   ]
+  },
+  {
+   "granule": "20260522T093202_2614206_019",
+   "aoi": [
+    69.38876,
+    27.792765000000003,
+    69.78876000000001,
+    28.232765
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260522T093202_005703",
+    "EMIT_L2B_CH4PLM_002_20260522T093202_005704"
+   ]
+  },
+  {
+   "granule": "20260526T061923_2614604_003",
+   "aoi": [
+    80.03305999999999,
+    12.72466,
+    80.43306,
+    13.164660000000001
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260526T061923_005729"
+   ]
+  },
+  {
+   "granule": "20260526T075740_2614605_007",
+   "aoi": [
+    69.38605,
+    27.790865,
+    69.78605,
+    28.230864999999998
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260526T075740_005727",
+    "EMIT_L2B_CH4PLM_002_20260526T075740_005728"
+   ]
+  },
+  {
+   "granule": "20260823T054422_2623504_020",
+   "aoi": [
+    80.03197,
+    12.72954,
+    80.43197,
+    13.169540000000001
+   ],
+   "plumes": [
+    "EMIT_L2B_CH4PLM_002_20260823T054422_006161"
+   ]
+  }
+ ],
+ "plume_urls": [
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230123T085311_000583/EMIT_L2B_CH4PLM_002_20230123T085311_000583.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230131T053924_000600/EMIT_L2B_CH4PLM_002_20230131T053924_000600.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230131T053936_000601/EMIT_L2B_CH4PLM_002_20230131T053936_000601.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230203T062256_000614/EMIT_L2B_CH4PLM_002_20230203T062256_000614.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230214T103422_000637/EMIT_L2B_CH4PLM_002_20230214T103422_000637.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230214T103422_000638/EMIT_L2B_CH4PLM_002_20230214T103422_000638.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230214T103457_000636/EMIT_L2B_CH4PLM_002_20230214T103457_000636.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230218T085651_000656/EMIT_L2B_CH4PLM_002_20230218T085651_000656.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230218T085651_000657/EMIT_L2B_CH4PLM_002_20230218T085651_000657.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230218T085703_000655/EMIT_L2B_CH4PLM_002_20230218T085703_000655.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230218T085739_000654/EMIT_L2B_CH4PLM_002_20230218T085739_000654.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230226T054714_000748/EMIT_L2B_CH4PLM_002_20230226T054714_000748.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230324T094919_000757/EMIT_L2B_CH4PLM_002_20230324T094919_000757.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230324T094943_000758/EMIT_L2B_CH4PLM_002_20230324T094943_000758.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230331T072349_000784/EMIT_L2B_CH4PLM_002_20230331T072349_000784.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230421T082638_000836/EMIT_L2B_CH4PLM_002_20230421T082638_000836.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230502T042258_000905/EMIT_L2B_CH4PLM_002_20230502T042258_000905.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230606T053523_000936/EMIT_L2B_CH4PLM_002_20230606T053523_000936.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230610T035759_000952/EMIT_L2B_CH4PLM_002_20230610T035759_000952.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230619T080347_001158/EMIT_L2B_CH4PLM_002_20230619T080347_001158.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230628T053236_000078/EMIT_L2B_CH4PLM_002_20230628T053236_000078.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230628T053236_000080/EMIT_L2B_CH4PLM_002_20230628T053236_000080.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230628T053324_000081/EMIT_L2B_CH4PLM_002_20230628T053324_000081.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230725T100532_001582/EMIT_L2B_CH4PLM_002_20230725T100532_001582.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230901T035204_002022/EMIT_L2B_CH4PLM_002_20230901T035204_002022.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20230929T074459_001712/EMIT_L2B_CH4PLM_002_20230929T074459_001712.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231003T060928_001601/EMIT_L2B_CH4PLM_002_20231003T060928_001601.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231006T052152_002599/EMIT_L2B_CH4PLM_002_20231006T052152_002599.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231029T031032_001939/EMIT_L2B_CH4PLM_002_20231029T031032_001939.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231030T035533_001942/EMIT_L2B_CH4PLM_002_20231030T035533_001942.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231030T035545_001941/EMIT_L2B_CH4PLM_002_20231030T035545_001941.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231030T035545_001943/EMIT_L2B_CH4PLM_002_20231030T035545_001943.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231125T092220_001970/EMIT_L2B_CH4PLM_002_20231125T092220_001970.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231217T092625_002159/EMIT_L2B_CH4PLM_002_20231217T092625_002159.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20231225T043707_002351/EMIT_L2B_CH4PLM_002_20231225T043707_002351.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240125T090838_002235/EMIT_L2B_CH4PLM_002_20240125T090838_002235.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240214T092609_002696/EMIT_L2B_CH4PLM_002_20240214T092609_002696.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240215T084006_002745/EMIT_L2B_CH4PLM_002_20240215T084006_002745.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240224T060941_002818/EMIT_L2B_CH4PLM_002_20240224T060941_002818.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240224T060941_002820/EMIT_L2B_CH4PLM_002_20240224T060941_002820.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240224T061016_002823/EMIT_L2B_CH4PLM_002_20240224T061016_002823.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240228T030250_002798/EMIT_L2B_CH4PLM_002_20240228T030250_002798.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240228T043521_002794/EMIT_L2B_CH4PLM_002_20240228T043521_002794.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240228T043557_002797/EMIT_L2B_CH4PLM_002_20240228T043557_002797.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240301T030259_005475/EMIT_L2B_CH4PLM_002_20240301T030259_005475.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240323T100659_002950/EMIT_L2B_CH4PLM_002_20240323T100659_002950.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240327T070034_002991/EMIT_L2B_CH4PLM_002_20240327T070034_002991.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240330T060707_006021/EMIT_L2B_CH4PLM_002_20240330T060707_006021.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240418T084009_003521/EMIT_L2B_CH4PLM_002_20240418T084009_003521.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240418T084020_004099/EMIT_L2B_CH4PLM_002_20240418T084020_004099.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240427T043420_003159/EMIT_L2B_CH4PLM_002_20240427T043420_003159.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240429T043310_003158/EMIT_L2B_CH4PLM_002_20240429T043310_003158.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240612T105308_003310/EMIT_L2B_CH4PLM_002_20240612T105308_003310.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240612T105308_003311/EMIT_L2B_CH4PLM_002_20240612T105308_003311.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20240721T104340_003348/EMIT_L2B_CH4PLM_002_20240721T104340_003348.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20241017T083946_003674/EMIT_L2B_CH4PLM_002_20241017T083946_003674.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20241216T085204_003819/EMIT_L2B_CH4PLM_002_20241216T085204_003819.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20241216T085215_003820/EMIT_L2B_CH4PLM_002_20241216T085215_003820.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20241216T085254_003821/EMIT_L2B_CH4PLM_002_20241216T085254_003821.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20241216T085543_003822/EMIT_L2B_CH4PLM_002_20241216T085543_003822.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250127T072543_003844/EMIT_L2B_CH4PLM_002_20250127T072543_003844.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250127T072543_003845/EMIT_L2B_CH4PLM_002_20250127T072543_003845.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250127T072607_003846/EMIT_L2B_CH4PLM_002_20250127T072607_003846.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250128T063647_005685/EMIT_L2B_CH4PLM_002_20250128T063647_005685.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250202T041108_003986/EMIT_L2B_CH4PLM_002_20250202T041108_003986.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250203T045911_003983/EMIT_L2B_CH4PLM_002_20250203T045911_003983.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250203T045947_003984/EMIT_L2B_CH4PLM_002_20250203T045947_003984.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250203T045947_003985/EMIT_L2B_CH4PLM_002_20250203T045947_003985.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250214T091121_004318/EMIT_L2B_CH4PLM_002_20250214T091121_004318.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250218T073025_005472/EMIT_L2B_CH4PLM_002_20250218T073025_005472.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250218T073025_005977/EMIT_L2B_CH4PLM_002_20250218T073025_005977.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250221T064651_005423/EMIT_L2B_CH4PLM_002_20250221T064651_005423.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250325T071934_003898/EMIT_L2B_CH4PLM_002_20250325T071934_003898.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250325T071934_003899/EMIT_L2B_CH4PLM_002_20250325T071934_003899.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250325T085736_003895/EMIT_L2B_CH4PLM_002_20250325T085736_003895.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250325T085736_003896/EMIT_L2B_CH4PLM_002_20250325T085736_003896.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250327T071944_004380/EMIT_L2B_CH4PLM_002_20250327T071944_004380.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250328T063400_004401/EMIT_L2B_CH4PLM_002_20250328T063400_004401.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250329T071942_004412/EMIT_L2B_CH4PLM_002_20250329T071942_004412.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250330T045744_003933/EMIT_L2B_CH4PLM_002_20250330T045744_003933.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250330T063101_003931/EMIT_L2B_CH4PLM_002_20250330T063101_003931.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250330T063101_003932/EMIT_L2B_CH4PLM_002_20250330T063101_003932.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250405T045701_004452/EMIT_L2B_CH4PLM_002_20250405T045701_004452.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250416T091112_004137/EMIT_L2B_CH4PLM_002_20250416T091112_004137.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250416T091112_004138/EMIT_L2B_CH4PLM_002_20250416T091112_004138.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250418T073559_005905/EMIT_L2B_CH4PLM_002_20250418T073559_005905.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250420T073538_004154/EMIT_L2B_CH4PLM_002_20250420T073538_004154.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250420T073538_004155/EMIT_L2B_CH4PLM_002_20250420T073538_004155.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250422T055859_004210/EMIT_L2B_CH4PLM_002_20250422T055859_004210.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250428T042649_004465/EMIT_L2B_CH4PLM_002_20250428T042649_004465.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250522T095810_004504/EMIT_L2B_CH4PLM_002_20250522T095810_004504.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250522T095810_004505/EMIT_L2B_CH4PLM_002_20250522T095810_004505.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250526T082228_004244/EMIT_L2B_CH4PLM_002_20250526T082228_004244.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250526T082228_004245/EMIT_L2B_CH4PLM_002_20250526T082228_004245.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250526T082401_005657/EMIT_L2B_CH4PLM_002_20250526T082401_005657.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250530T064553_005887/EMIT_L2B_CH4PLM_002_20250530T064553_005887.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250531T055942_005332/EMIT_L2B_CH4PLM_002_20250531T055942_005332.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250531T055942_005884/EMIT_L2B_CH4PLM_002_20250531T055942_005884.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20250816T085028_004798/EMIT_L2B_CH4PLM_002_20250816T085028_004798.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20251020T070211_004968/EMIT_L2B_CH4PLM_002_20251020T070211_004968.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20251126T070016_004996/EMIT_L2B_CH4PLM_002_20251126T070016_004996.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20251203T030812_005002/EMIT_L2B_CH4PLM_002_20251203T030812_005002.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20251203T030824_005226/EMIT_L2B_CH4PLM_002_20251203T030824_005226.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20251213T094420_005281/EMIT_L2B_CH4PLM_002_20251213T094420_005281.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20251213T094554_005282/EMIT_L2B_CH4PLM_002_20251213T094554_005282.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20251215T080804_005279/EMIT_L2B_CH4PLM_002_20251215T080804_005279.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260215T063238_005120/EMIT_L2B_CH4PLM_002_20260215T063238_005120.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260218T054909_005135/EMIT_L2B_CH4PLM_002_20260218T054909_005135.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260219T050102_005137/EMIT_L2B_CH4PLM_002_20260219T050102_005137.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260219T050102_005138/EMIT_L2B_CH4PLM_002_20260219T050102_005138.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260219T050114_005136/EMIT_L2B_CH4PLM_002_20260219T050114_005136.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260219T050114_005139/EMIT_L2B_CH4PLM_002_20260219T050114_005139.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260222T055446_005163/EMIT_L2B_CH4PLM_002_20260222T055446_005163.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260401T054158_005387/EMIT_L2B_CH4PLM_002_20260401T054158_005387.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260402T031918_005379/EMIT_L2B_CH4PLM_002_20260402T031918_005379.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260402T045251_005394/EMIT_L2B_CH4PLM_002_20260402T045251_005394.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260402T045251_005395/EMIT_L2B_CH4PLM_002_20260402T045251_005395.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260402T045303_005381/EMIT_L2B_CH4PLM_002_20260402T045303_005381.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260416T082948_005805/EMIT_L2B_CH4PLM_002_20260416T082948_005805.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260420T065725_005594/EMIT_L2B_CH4PLM_002_20260420T065725_005594.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260420T070109_005595/EMIT_L2B_CH4PLM_002_20260420T070109_005595.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260522T093202_005703/EMIT_L2B_CH4PLM_002_20260522T093202_005703.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260522T093202_005704/EMIT_L2B_CH4PLM_002_20260522T093202_005704.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260526T061923_005729/EMIT_L2B_CH4PLM_002_20260526T061923_005729.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260526T075740_005727/EMIT_L2B_CH4PLM_002_20260526T075740_005727.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260526T075740_005728/EMIT_L2B_CH4PLM_002_20260526T075740_005728.tif",
+  "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/EMITL2BCH4PLM.002/EMIT_L2B_CH4PLM_002_20260823T054422_006161/EMIT_L2B_CH4PLM_002_20260823T054422_006161.tif"
+ ],
+ "source": "NASA EMIT L2B CH4PLM v002 India query (local metadata), Mumbai scenes excluded"
+}

@@ -8,6 +8,7 @@ import { FloatingAnalyst } from "@/components/analyst"
 import { AreaPicker, MONITOR, type Method } from "@/components/area-picker"
 import { LayerPanel } from "@/components/layer-panel"
 import { MethanePlumes, plumeImages, type PlumeScene } from "@/components/methane-plumes"
+import { Ch4Product } from "@/components/ch4-product"
 import { MapView } from "@/components/map-view"
 import { Button } from "@/components/ui/button"
 import { api, type Area, type Brief, type ChatAction, type ChatResponse, type CropsAnswer, type CropsField, type Investigation, type Lake, type MethaneAnswer, type PixelResponse, type SeriesResponse, type WaterAnswer } from "@/lib/api"
@@ -524,6 +525,7 @@ export function SessionPage() {
           {sector === "crops" && crops?.field ? <FieldAnswer f={crops.field} /> : null}
           {sector === "crops" && crops ? <CropsAnswers a={crops} p={p} onFly={fly} /> : null}
           {sector === "water" && water ? <WaterAnswers a={water} p={p} lake={lake} setLake={setLake} onFly={fly} /> : null}
+          {sector === "methane" ? <Ch4Product /> : null}
           {sector === "methane" ? <MethanePlumes sel={plume} onSelect={(s) => { setPlume(s); setTimeout(() => mapRef.current?.flyTo({ center: s.center as [number, number], zoom: s.nasa_plumes || s.false_alarms ? 13 : 11, duration: 1400 }), 200) }} /> : null}
           {sector === "methane" && methane ? <MethaneAnswers a={methane} /> : null}
           {sector && sector !== "methane" ? <Trust sector={sector} /> : null}

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ArrowUpIcon, GripHorizontalIcon, MinusIcon, SparklesIcon } from "lucide-react"
-import { api, type Brief, type ChatAction, type ChatCard, type ChatResponse } from "@/lib/api"
+import { Link } from "react-router-dom"
+import { api, type Brief, type ChatAction, type ChatCard, type Ch4RecordBrief, type ChatResponse } from "@/lib/api"
 import { sessionMessages } from "@/lib/sessions"
 import { CardView, RunView } from "@/pages/workspace"
 import { IntakeCard } from "@/components/intake-card"
@@ -47,6 +48,29 @@ function SmallCard({ c, onFly }: { c: ChatCard; onFly: (lon: number, lat: number
     </div>
   )
   if (c.type === "capabilities") return <div className="rounded-2xl bg-(--soft) p-3 text-[12.5px] text-ink-2">{c.can}</div>
+  if (c.type === "ch4_records") {
+    const row = (r: Ch4RecordBrief) => (
+      <button key={r.id} onClick={() => onFly(r.centroid[0], r.centroid[1])} className="flex items-center gap-2 rounded-xl bg-card px-2.5 py-1.5 text-left hover:bg-(--line)">
+        <span className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-medium ${r.status === "confirmed" ? "bg-fail-muted text-fail" : "bg-(--soft) text-ink-2"}`}>{r.status}</span>
+        <span className="tabular-nums">{r.date}</span>
+        <span className="ml-auto tabular-nums text-ink-2">{r.max_ppm_m != null ? `${Math.round(r.max_ppm_m)} ppm·m` : ""}{r.overlaps_nasa_plume ? " · NASA plume" : ""}</span>
+      </button>
+    )
+    return (
+      <div className="flex flex-col gap-1.5 rounded-2xl bg-(--soft) p-3 text-[12.5px]">
+        <span className="text-[11px] font-medium text-ink-3 uppercase">Methane plume records · {c.method}</span>
+        {c.area ? <span className="text-ink-2">{c.area.name}: {c.area.passes} pass(es) scored, {c.area.confirmed} confirmed, {c.area.candidates} to review</span> : null}
+        {c.area?.records.slice(0, 5).map(row)}
+        {c.regions.filter((g) => g.passes).map((g) => (
+          <div key={g.region} className="flex flex-col gap-1">
+            <span className="mt-1 font-medium capitalize">{g.region}: {g.confirmed} confirmed · {g.candidates} to review · {g.passes} passes</span>
+            {g.top.map(row)}
+          </div>
+        ))}
+        <span className="text-[11px] text-ink-3">{c.rule}. <Link to="/methane" className="text-blue-2">Open all records</Link></span>
+      </div>
+    )
+  }
   return null
 }
 
@@ -142,7 +166,7 @@ export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, 
         {msgs.map((m, i) => (
           <div key={i} className={`flex flex-col gap-2 ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div className={`max-w-[94%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed ${m.role === "user" ? "bg-foreground text-background" : "bg-(--soft)"}`}>{m.text}</div>
-            {m.cards?.filter((c) => c.type !== "context").map((c, j) => <div key={j} className="w-full">{c.type === "intake" ? (onIntake ? <IntakeCard c={c} onSubmit={onIntake} /> : null) : c.type === "lakes" || c.type === "landcover" || c.type === "capabilities" ? <SmallCard c={c} onFly={onFly} /> : <CardView c={c} onScene={onScene} onFly={onFly} onOpenBrief={onOpenBrief} />}</div>)}
+            {m.cards?.filter((c) => c.type !== "context").map((c, j) => <div key={j} className="w-full">{c.type === "intake" ? (onIntake ? <IntakeCard c={c} onSubmit={onIntake} /> : null) : c.type === "ch4_records" || c.type === "lakes" || c.type === "landcover" || c.type === "capabilities" ? <SmallCard c={c} onFly={onFly} /> : <CardView c={c} onScene={onScene} onFly={onFly} onOpenBrief={onOpenBrief} />}</div>)}
             {m.runId ? <div className="w-full"><RunView id={m.runId} onBrief={() => {}} /></div> : null}
             {m.role === "agent" && m.intent ? <span className="text-[10.5px] text-ink-3">{m.intent} · {m.router === "llm" ? "DeepSeek router" : "rule router"}{m.ms ? ` · ${(m.ms / 1000).toFixed(1)} s` : ""}</span> : null}
           </div>

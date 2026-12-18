@@ -55,7 +55,14 @@ export type ChatCard =
   | { type: "lakes"; date: string; lakes: { name: string; lon: number; lat: number; algae: string; priority: number; weed_pct: number; ndci: number | null; open_water_ha: number }[] }
   | { type: "landcover"; scene_id: string; date: string; green_now_pct: number; source: string; classes: { class: string; ha: number; pct: number }[] }
   | { type: "capabilities"; can: string }
+  | { type: "ch4_records"; method: string; rule: string
+      area: { name: string; passes: number; confirmed: number; candidates: number; status?: string; records: Ch4RecordBrief[] } | null
+      regions: { region: string; bbox: number[]; passes: number; confirmed: number; candidates: number; top: Ch4RecordBrief[] }[] }
   | { type: "intake"; sector: "crops" | "water" | "methane"; monitor: string[]; method: "search" | "location" | "draw" | null; place: string | null; question: string }
+export type Ch4RecordBrief = {
+  id: string; status: "confirmed" | "candidate"; date: string; centroid: [number, number]; max_ppm_m: number | null; area_km2: number | null
+  checks_passed: string[]; checks_failed: string[]; overlaps_nasa_plume: boolean | null; granule: string
+}
 export type ChatAction =
   | { type: "select_scene"; scene_id: string }
   | { type: "set_layer"; layer: string }
@@ -96,6 +103,36 @@ export type SavedChat = { id: string; title: string | null; context: Record<stri
 export type ChatResponse = { session_id: string; intent: string; router: "llm" | "rules"; reply: string; cards: ChatCard[]; actions: ChatAction[]; context: Extract<ChatCard, { type: "context" }>; ms: number }
 
 export type References = { wavelengths: number[]; references: Record<string, { values: (number | null)[]; p25?: (number | null)[]; p75?: (number | null)[]; n_pixels?: number; source: string }> }
+
+/** Methane records: read as written by the engine, never recomputed here. */
+export type Bounds = [number, number, number, number] // west, south, east, north
+export type Ch4Region = { region: string; scenes: number; records: number; confirmed: number; bounds: Bounds | null }
+export type Ch4Scene = {
+  granule: string; date_utc: string; bounds: Bounds; shape: number[]; valid_share: number
+  status: "ok" | "insufficient_data"; records: number; confirmed: number; nasa_plume_px: number
+}
+export type Ch4Scenes = { region: string; model: Record<string, any> & { threshold: number; min_px: number }; scenes: Ch4Scene[] }
+export type Ch4Check = { name: string; passed: boolean; value?: number | null; rule: string }
+export type NasaPlume = {
+  plume_id: string; max_ppm_m: number | string; emission_kg_h: number | string
+  emission_uncertainty_kg_h: number | string; wind_m_s: number | string; lat: number; lon: number
+}
+export type Ch4Record = {
+  id: string; mission: string; status: "confirmed" | "candidate"; date_utc: string
+  geometry: { type: string; coordinates: any }; centroid: [number, number]; peak: [number, number]
+  score: number; severity: "high" | "moderate" | "low"
+  measurements: { area_px: number; area_km2: number; max_ppm_m: number; mean_ppm_m: number; max_snr: number; max_prob: number }
+  checks: Ch4Check[]; reasons: string[]
+  reference: { source: string; overlaps_nasa_plume: boolean; nasa?: { plumes: NasaPlume[] } } | null
+  provenance: {
+    granule: string; mask_granule: string; feature_version: string; record_version: string
+    model: { weights: Record<string, string>; threshold: number; min_px: number }; code_commit: string | null
+  }
+}
+export type Ch4Pixel = {
+  row: number; col: number; valid: boolean; prob: number | null; mf_ppm_m: number | null; snr: number | null
+  albedo: number | null; cloud: boolean; water: boolean; inside_nasa_plume: boolean
+}
 
 export type IngestJob = { id: string; status: string; message: string; scenes: string[]; request: Record<string, unknown> }
 
@@ -144,6 +181,15 @@ export const api = {
   addArea: (body: { name: string; bbox: number[]; dates?: number; days?: number }) =>
     j<{ id: string; job: string; bbox: number[]; name: string; status: string }>("/api/areas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   basemap: () => j<{ tiles: string; source: string; district_bbox: number[]; minzoom: number }>("/api/context/basemap"),
+  ch4Regions: () => j<Ch4Region[]>("/api/ch4/regions"),
+  ch4Benchmark: () => j<Record<string, any>>("/api/ch4/benchmark"),
+  ch4Scenes: (region: string) => j<Ch4Scenes>(`/api/ch4/${encodeURIComponent(region)}/scenes`),
+  ch4Records: (region: string, status?: "confirmed" | "candidate") =>
+    j<Ch4Record[]>(`/api/ch4/${encodeURIComponent(region)}/records${status ? `?status=${status}` : ""}`),
+  ch4SceneRecords: (region: string, granule: string) =>
+    j<Ch4Record[]>(`/api/ch4/${encodeURIComponent(region)}/${encodeURIComponent(granule)}/records`),
+  ch4Pixel: (region: string, granule: string, lon: number, lat: number, signal?: AbortSignal) =>
+    j<Ch4Pixel>(`/api/ch4/${encodeURIComponent(region)}/${encodeURIComponent(granule)}/pixel?${new URLSearchParams({ lon: String(lon), lat: String(lat) })}`, { signal }),
 }
 
 export type LayerStats = {
@@ -165,6 +211,11 @@ export type Area = {
   id: string; name: string; bbox: number[]; instrument: string; scene_ids: string[]; dates: string[]; latest: string | null
   pending?: boolean; job?: string; status?: string; message?: string
 }
+
+export const ch4OverlayUrl = (region: string, granule: string, kind: "prob" | "mf") =>
+  `${API}/api/ch4/${encodeURIComponent(region)}/${encodeURIComponent(granule)}/overlay/${kind}.png`
+/** Scene key of a record, taken from its provenance (EMIT_L1B_RAD_001_<scene>). */
+export const ch4RecordScene = (r: Ch4Record) => r.provenance.granule.replace(/^EMIT_L1B_RAD_\d+_/, "")
 
 export const tileUrl = (sceneId: string, layer: string) => `${API}/tiles/${sceneId}/${layer}/{z}/{x}/{y}.png`
 export const briefUrl = (sceneId: string, fmt: "md" | "html") => `${API}/api/brief/${sceneId}.${fmt}`

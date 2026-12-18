@@ -12,6 +12,7 @@ ALLOWED_TOOLS = {
     "run_agriculture",
     "run_water",
     "run_methane",
+    "methane_records",
     "check_confounders",
     "compare_dates",
     "build_evidence",

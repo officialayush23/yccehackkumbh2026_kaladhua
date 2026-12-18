@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import agent, areas, data, evaluation, spectra, tiles
+from . import agent, areas, ch4, data, evaluation, spectra, tiles
 
 app = FastAPI(title="SPECTRA", version="0.1.0")
 app.add_middleware(
@@ -41,6 +41,7 @@ app.include_router(agent.router)
 app.include_router(data.router)
 app.include_router(evaluation.router)
 app.include_router(areas.router)
+app.include_router(ch4.router)
 
 
 def _peak_rss_mb() -> float | None:

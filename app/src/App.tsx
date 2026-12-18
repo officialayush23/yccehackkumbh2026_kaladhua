@@ -1,14 +1,18 @@
-import { HashRouter, Route, Routes } from "react-router-dom"
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom"
 import { AppShell } from "@/components/app-shell"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AuthProvider, useAuth } from "@/lib/auth"
+import { RoleProvider } from "@/lib/role"
 import { SceneProvider } from "@/lib/scenes"
+import { AdminPage } from "@/pages/admin"
+import { AlertsPage } from "@/pages/alerts"
 import { DataPage } from "@/pages/data"
 import { EvaluationPage } from "@/pages/evaluation"
 import { ExplorePage } from "@/pages/explore"
 import { HomePage } from "@/pages/home"
 import { InvestigatePage } from "@/pages/investigate"
+import { MethanePage } from "@/pages/methane"
 import { MethodsPage } from "@/pages/methods"
 import { MissionsPage } from "@/pages/missions"
 import { ReportsPage } from "@/pages/reports"
@@ -40,6 +44,10 @@ function Gate() {
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/data" element={<DataPage />} />
           <Route path="/evaluation" element={<EvaluationPage />} />
+          <Route path="/methane" element={<MethanePage />} />
+          <Route path="/alerts" element={<AlertsPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell>
     </SceneProvider>
@@ -51,7 +59,9 @@ export default function App() {
     <HashRouter>
       <TooltipProvider>
         <AuthProvider>
-          <Gate />
+          <RoleProvider>
+            <Gate />
+          </RoleProvider>
         </AuthProvider>
         <Toaster />
       </TooltipProvider>

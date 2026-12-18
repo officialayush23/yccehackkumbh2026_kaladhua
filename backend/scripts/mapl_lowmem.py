@@ -26,7 +26,9 @@ def _epsg(gt, proj):
     return f"EPSG:{(32600 if gt[3] >= 0 else 32700) + zone}"
 
 
-def lean_read_emit_netcdf(input_path: str):
+def lean_read_emit_netcdf(input_path: str, window: tuple[int, int, int, int] | None = None):
+    """window = (R0, R1, C0, C1) on the orthorectified grid: only that part is filled and returned, so a wide
+    swath needs memory for the area of interest only. The values equal reading everything and cropping."""
     obs_path = input_path.replace("_L1B_RAD", "_L1B_OBS")
     with netCDF4.Dataset(input_path) as ds:
         ds.set_auto_mask(False)
@@ -40,12 +42,19 @@ def lean_read_emit_netcdf(input_path: str):
         h0, w0, nb = rad.shape
         ct = np.asarray(ds.variables["crosstrack"][:]) if "crosstrack" in ds.variables else np.arange(w0)
 
+        R0, R1, C0, C1 = window if window else (0, gx.shape[0], 0, gx.shape[1])
         valid_glt = (gx != 0) & (gy != 0)
+        valid_glt[:R0] = False
+        valid_glt[R1:] = False
+        valid_glt[:, :C0] = False
+        valid_glt[:, C1:] = False
         vr, vc = np.nonzero(valid_glt)
         sy, sx = gy[valid_glt] - 1, gx[valid_glt] - 1
+        vr, vc = vr - R0, vc - C0
+        shape = (R1 - R0, C1 - C0)
 
-        out = np.zeros((*gx.shape, nb), np.float32)
-        good = np.zeros(gx.shape, bool)
+        out = np.zeros((*shape, nb), np.float32)
+        good = np.zeros(shape, bool)
         for r0 in range(0, h0, BLOCK_ROWS):
             sel = (sy >= r0) & (sy < r0 + BLOCK_ROWS)
             if not sel.any():
@@ -67,17 +76,22 @@ def lean_read_emit_netcdf(input_path: str):
         ox = np.nan_to_num(np.asarray(oloc.variables["glt_x"][:], dtype=np.float64), nan=0).astype(np.int64)
         oy = np.nan_to_num(np.asarray(oloc.variables["glt_y"][:], dtype=np.float64), nan=0).astype(np.int64)
     ov = (ox != 0) & (oy != 0)
+    ov[:R0] = False
+    ov[R1:] = False
+    ov[:, :C0] = False
+    ov[:, C1:] = False
     ovr, ovc = np.nonzero(ov)
     osy, osx = oy[ov] - 1, ox[ov] - 1
+    ovr, ovc = ovr - R0, ovc - C0
 
     def ortho2(a):
-        o = np.full(ox.shape, np.nan, np.float32)
+        o = np.full(shape, np.nan, np.float32)
         v = a[osy, osx]
         v[v == -9999] = np.nan
         o[ovr, ovc] = v
         return np.nan_to_num(o, nan=0.0)
 
-    ct_o = np.full(gx.shape, -9999, np.float32)
+    ct_o = np.full(shape, -9999, np.float32)
     ct_o[vr, vc] = ct[sx]
     return out, ortho2(sun), ortho2(sensor), ct_o, _epsg(gt, proj), gt, good.astype(np.uint8)[..., None]
 

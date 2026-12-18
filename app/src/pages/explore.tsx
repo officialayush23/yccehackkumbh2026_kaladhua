@@ -3,6 +3,7 @@ import type maplibregl from "maplibre-gl"
 import { Columns2Icon, CrosshairIcon, FileTextIcon, SquareIcon } from "lucide-react"
 
 import { MapView } from "@/components/map-view"
+import { MapTools } from "@/components/map-tools"
 import { SpectrumChart, type Trace } from "@/components/spectrum-chart"
 import { TemporalPanel } from "@/components/temporal-panel"
 import { BriefView } from "@/components/brief-view"
@@ -151,6 +152,8 @@ export function ExplorePage() {
   const ctrl = React.useRef<AbortController | undefined>(undefined)
   const left = React.useRef<maplibregl.Map | undefined>(undefined)
   const right = React.useRef<maplibregl.Map | undefined>(undefined)
+  // true while an area is being drawn, so the drag does not also read a pixel
+  const drawingArea = React.useRef(false)
 
   React.useEffect(() => {
     setPx(undefined); setRefs(undefined); setSeries(undefined); last.current = undefined
@@ -160,7 +163,7 @@ export function ExplorePage() {
 
   const last = React.useRef<[number, number] | undefined>(undefined)
   const pick = async (lon: number, lat: number) => {
-    if (!scene) return
+    if (!scene || drawingArea.current) return
     last.current = [lon, lat]
     ctrl.current?.abort()
     ctrl.current = new AbortController()
@@ -262,6 +265,7 @@ export function ExplorePage() {
               </button>
             </div>
           </div>
+          <MapTools mapRef={right} busyRef={drawingArea} />
         </CardContent>
       </Card>
 

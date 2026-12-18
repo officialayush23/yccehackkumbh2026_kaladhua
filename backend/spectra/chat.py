@@ -223,6 +223,39 @@ def _eval_card() -> dict:
     return out
 
 
+def _ch4_records_card(ctx: dict) -> dict:
+    """Methane plume records from the MAPL-EMIT pipeline: the area in view, plus every region processed so far."""
+    import json
+
+    from .agent import tools
+    root = settings.spectra_data_dir / "ch4" / "out"
+    regions = []
+    for idx_p in sorted(root.glob("*/index.json")) if root.exists() else []:
+        try:
+            idx = json.loads(idx_p.read_text())
+        except (OSError, ValueError):
+            continue
+        sc = idx.get("scenes", [])
+        b = [x["bounds"] for x in sc if x.get("bounds")]
+        if not b:
+            continue
+        bbox = [min(x[0] for x in b), min(x[1] for x in b), max(x[2] for x in b), max(x[3] for x in b)]
+        r = tools.methane_records(bbox, limit=5)
+        regions.append({"region": idx.get("region"), "bbox": bbox, "passes": r["passes_scored"], "confirmed": r["confirmed"],
+                        "candidates": r["candidates"], "top": r["records"][:3]})
+    area = None
+    try:
+        m = cache.get(ctx["scene_id"]).meta if ctx.get("scene_id") else None
+    except Exception:
+        m = None
+    if m is not None:
+        a = tools.methane_records(list(m.bbox), limit=8)
+        area = {"name": ctx.get("area") or "this area", "passes": a["passes_scored"], "confirmed": a["confirmed"],
+                "candidates": a["candidates"], "records": a["records"], "status": a.get("status")}
+    return {"type": "ch4_records", "method": "MAPL-EMIT v4 (frozen) + SPECTRA spectral vetting", "area": area, "regions": regions,
+            "rule": "confirmed = clear scene, not cloud, not water, and the plume's own spectrum shows methane; the rest are candidates for review"}
+
+
 def _methane_card() -> dict:
     p = settings.spectra_data_dir / "methane_eval.json"
     if not p.exists():
@@ -337,6 +370,16 @@ def _template(intent: str, facts: dict, ctx: dict) -> str:
         return (f"On {first['date']}, {first['assessed']:,} crop pixels were assessed. {s['severe']:,} are severe and {s['moderate']:,} "
                 f"moderate: those fields have much less chlorophyll than other fields today, so they are the first to visit. "
                 f"{first['water_pixels']:,} open-water pixels were checked for algae. The map now shows crop severity.")
+    if intent == "methane" and first.get("type") == "ch4_records":
+        ar, regs = first.get("area"), [g for g in first.get("regions", []) if g["passes"]]
+        done = "; ".join(f"{g['region'].title()}: {g['confirmed']} confirmed and {g['candidates']} to review over {g['passes']} passes" for g in regs)
+        if ar and ar["passes"]:
+            head = (f"Over {ar['name']}, MAPL-EMIT with our methane check scored {ar['passes']} EMIT pass(es): "
+                    f"{ar['confirmed']} confirmed plume(s) and {ar['candidates']} candidate(s) for review.")
+        else:
+            head = f"No EMIT pass over {ar['name'] if ar else 'this area'} has been processed for methane yet, or it showed no plume."
+        return (head + (f" Processed regions so far: {done}." if done else "") +
+                " Confirmed means the plume's own spectrum shows methane on a clear, dry pixel; strength is in ppm·m, not kg/h.")
     if intent == "methane" and first.get("type") == "methane" and not first.get("available"):
         return "Methane validation has not been run on this machine yet (scripts\\methane-validation.ps1 writes it)."
     if intent == "evaluation" and first.get("type") == "evaluation" and not first.get("water"):
@@ -496,8 +539,7 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
                 actions.append({"type": "pick", "lon": r["lon"], "lat": r["lat"]})
             cards.append({"type": "explain", "key": "multitemporal", **explain.TERMS["multitemporal"]})
         elif intent == "methane":
-            cards.append(_methane_card())
-            cards.append({"type": "explain", "key": "matched_filter", **explain.TERMS["matched_filter"]})
+            cards.append(_ch4_records_card(ctx))
         elif intent == "evaluation":
             cards.append(_eval_card())
         elif intent == "investigate":

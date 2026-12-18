@@ -35,7 +35,7 @@ type Props = {
 export const MAPBOX_TOKEN = (import.meta.env.VITE_MAPBOX_TOKEN as string | undefined) || ""
 export const DISTRICT_BBOX: [number, number, number, number] = [78.24, 20.58, 79.66, 21.73]
 
-const BASE: maplibregl.StyleSpecification = {
+export const BASE: maplibregl.StyleSpecification = {
   version: 8,
   glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
   sources: MAPBOX_TOKEN

@@ -2,6 +2,26 @@
 
 Newest first. Each entry: what was asked, what was done, what is left. See `docs/HANDOFF.md` for the overall state.
 
+## 19 Dec 2026, 04:30 IST: MAPL-EMIT methane pipeline merged into main and wired into the agent, chat and app
+
+Asked: integrate the teammate's methane branch (`feat/declutter-admin-usecases`: frozen MAPL-EMIT v4 + our spectral check, plume records, `/api/ch4`, Methane and Alerts pages) and test everything end to end, including agent, tasks and the audit trail.
+
+| # | Change | Status |
+|---|---|---|
+| 1 | Merged the branch (13 commits). Conflicts resolved: `api/main.py` (both `areas` and `ch4` routers), `ingest/emit.py` (same regex), `lib/api.ts` (both call sets; the methane calls had landed inside the `Area` type), `map-view.tsx`, `app-shell.tsx` and `nav.ts` (kept the sign-in gate, personas and sidebar; added "Methane plume records" and "Alerts"), `App.tsx` (sign-in gate kept; `/methane`, `/alerts`, `/admin` routes added; `RoleProvider` inside the auth provider) | done |
+| 2 | Agent: new tool `methane_records(bbox, dates)` in `agent/tools.py`, listed in `ALLOWED_TOOLS`. In investigations the methane step now runs once per area and reads the records unchanged (no model runs); `algorithm_version` saved as `mapl-emit-v4+vet` | done: Mumbai investigation planned, approved, 24 passes scored, 12 confirmed / 22 candidates, 1,671-character brief in 44 s |
+| 3 | Audit trail: that investigation is in Supabase with status `completed`, 10 `agent_steps`, one `analysis_results` row (engine methane, `mapl-emit-v4+vet`) and the report (DeepSeek) | checked by query |
+| 4 | Analyst chat: methane questions answer from the records (area in view plus every processed region) with a records card that flies the map to each plume | done, checked in browser |
+| 5 | Methane session and Evaluation page: new "Plume records" card (`components/ch4-product.tsx`) with regions, confirmed counts and the benchmark rows labelled pretrained vs our product, served by new `/api/ch4/benchmark` from `docs/ch4/benchmark.json` | done, checked in browser |
+| 6 | Data on this laptop: Mumbai MAPL outputs pulled from the Modal volume (read only, no compute). Nagpur pass and Delhi passes run on the laptop CPU with `services/ch4/run_local.py` (free). Installed `pillow` in `.venv`, `h5netcdf`, `netCDF4`, `onboard-methane-detection` in `.venv-mapl` | Mumbai 31 passes / 44 records / 16 confirmed; Nagpur 1 pass / 0 records |
+| 7 | `ch4_build.py` default NASA plume-metadata folder pointed at `backend/data/ch4/plm_meta` (was a path on the other machine). Without those files records carry no NASA kg/h reference | done; metadata files not downloaded yet |
+| 8 | Methane page header shows the model and the confirm rule instead of "Model threshold , minimum px" | done |
+| 9 | Tests: 56 passed, 3 skipped (engine venv). Browser: methane persona, records card, analyst answer, records page with pixel read (49 ms), alerts, evaluation, investigation log, admin: all passed, no page errors, no failed engine calls | done |
+
+| 10 | Delhi pass 20250330T063247 ran out of memory on this 16 GB laptop: the laptop reader filled the whole orthorectified swath (2540 x 2858 x 285 floats, 7.7 GB) before MAPL cropped it. `mapl_lowmem.lean_read_emit_netcdf` now takes a window and fills only the area MAPL uses (same values as reading all and cropping); `pretrained_core.process` passes it. All 3 Delhi passes then ran: 14 records, 1 confirmed, the same as the other machine | done |
+
+Open: NASA plume metadata (`EMIT_L2B_CH4PLMMETA_*.json`) for Mumbai and Delhi is not on this laptop, so records show no NASA kg/h reference. Modal spend is $14.97, over the $12 cap; no Modal compute was used in this round.
+
 ## 19 Dec 2026, 03:10 IST: evaluation report, status, demo run-through, crop lead-time research
 
 | # | Change | Status |

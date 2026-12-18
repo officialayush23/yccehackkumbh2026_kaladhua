@@ -141,6 +141,61 @@ def run_methane(scene_id: str) -> dict:
     return {"engine": "methane", "scene_id": scene_id, "plumes": plumes, "threshold": stats, "units": "ppm·m"}
 
 
+def methane_records(bbox, date_start: str | None = None, date_end: str | None = None, limit: int = 25) -> dict:
+    """Methane plume records (frozen MAPL-EMIT v4 + spectral vetting) inside `bbox`, read unchanged from
+    the files written by scripts.ch4_build. No model runs here. Confirmed records first."""
+    import json
+
+    from ..config import settings
+
+    root = settings.spectra_data_dir / "ch4" / "out"
+    lo0, la0, lo1, la1 = bbox
+    regions, recs, passes, skipped = [], [], 0, 0
+    for idx_p in sorted(root.glob("*/index.json")) if root.exists() else []:
+        try:
+            idx = json.loads(idx_p.read_text())
+        except (OSError, ValueError):
+            continue
+        hit = False
+        for s in idx.get("scenes", []):
+            b = s.get("bounds")
+            d = (s.get("date_utc") or "")[:10]
+            if not b or not _overlaps(b, bbox):
+                continue
+            if (date_start and d < date_start[:10]) or (date_end and d > date_end[:10]):
+                continue
+            hit = True
+            if s.get("status") != "ok":
+                skipped += 1
+                continue
+            passes += 1
+            p = idx_p.parent / f"{s['granule']}.records.json"
+            for r in (json.loads(p.read_text()) if p.exists() else []):
+                lon, lat = r.get("centroid", [None, None])
+                if lon is None or not (lo0 <= lon <= lo1 and la0 <= lat <= la1):
+                    continue
+                recs.append({
+                    "id": r["id"], "status": r["status"], "date": (r.get("date_utc") or "")[:10], "centroid": r["centroid"],
+                    "max_ppm_m": r["measurements"].get("max_ppm_m"), "area_km2": r["measurements"].get("area_km2"),
+                    "checks_passed": [c["name"] for c in r.get("checks", []) if c.get("passed")],
+                    "checks_failed": [c["name"] for c in r.get("checks", []) if not c.get("passed")],
+                    "overlaps_nasa_plume": (r.get("reference") or {}).get("overlaps_nasa_plume"),
+                    "granule": r["provenance"]["granule"],
+                })
+        if hit:
+            regions.append({"region": idx.get("region"), "model": (idx.get("model") or {}).get("primary")})
+    recs.sort(key=lambda r: (r["status"] != "confirmed", -(r["max_ppm_m"] or 0)))
+    out = {"engine": "methane", "method": "MAPL-EMIT v4 (frozen) + SPECTRA spectral vetting", "units": "ppm·m",
+           "regions": regions, "passes_scored": passes, "passes_cloudy_or_no_data": skipped,
+           "confirmed": sum(r["status"] == "confirmed" for r in recs), "candidates": sum(r["status"] == "candidate" for r in recs),
+           "records": recs[:limit], "records_total": len(recs),
+           "rule": "confirmed = clear scene, not cloud, not water, and the plume's own spectrum shows methane; everything else is a candidate for review"}
+    if not regions:
+        out["status"] = "no_methane_results_for_area"
+        out["hint"] = "run python -m scripts.ch4_pipeline --region <name> --bbox ... for this area"
+    return out
+
+
 def check_confounders(scene_id: str, mission: str, n: int = 3000, seed: int = 0) -> dict:
     """Naive single-band flag vs SPECTRA on a random pixel sample, per class."""
     sc = cache.get(scene_id)
@@ -190,6 +245,7 @@ REGISTRY = {
     "run_agriculture": run_agriculture,
     "run_water": run_water,
     "run_methane": run_methane,
+    "methane_records": methane_records,
     "check_confounders": check_confounders,
     "compare_dates": compare_dates,
 }

@@ -24,7 +24,7 @@ _graph = None
 _events: dict[str, list[dict]] = {}
 _restore_lock = threading.Lock()
 _reports: dict[str, dict] = {}
-ALGO = {"agriculture": "agri-0.1", "water": "water-0.1", "methane": "ch4-ctmf-0.1"}
+ALGO = {"agriculture": "agri-0.1", "water": "water-0.1", "methane": "mapl-emit-v4+vet"}
 
 
 def graph():
