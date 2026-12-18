@@ -23,14 +23,21 @@ class Settings(BaseSettings):
     modal_affinity_key: str | None = Field(None, validation_alias=AliasChoices("MODAL_ROUTING_AFFINITY_KEY", "MODAL_AFFINITY_KEY"))
 
     # Supabase
+    # Prefer the IPv4 pooler: the free-tier direct host (db.<ref>.supabase.co) is IPv6-only.
+    # Transaction-mode URLs (:6543) are switched to session mode (:5432) so LangGraph's
+    # checkpointer can use prepared statements.
     supabase_db_url: str | None = Field(
-        None, validation_alias=AliasChoices("SUPABASE_DB_URL", "SUPABASE_DIRECT_CONNECTION_STRING", "SUPABASE_TRANSACTION_POOLER_STRING")
+        None, validation_alias=AliasChoices("SUPABASE_DB_URL", "SUPABASE_TRANSACTION_POOLER_STRING", "SUPABASE_DIRECT_CONNECTION_STRING")
     )
     supabase_url: str | None = None
 
     # memory guard rails for 6 GB laptops
     max_cached_scenes: int = 3
     ingest_row_block: int = 64
+
+    def model_post_init(self, _ctx) -> None:
+        if self.supabase_db_url and "pooler.supabase.com:6543" in self.supabase_db_url:
+            self.supabase_db_url = self.supabase_db_url.replace(":6543/", ":5432/")
 
     @property
     def scenes_dir(self) -> Path:
