@@ -22,7 +22,7 @@ import numpy as np
 from spectra.config import settings
 
 
-def empirical(l1b: str, l2b: str, min_enh: float = 300.0) -> np.ndarray:
+def empirical(l1b: str, l2b: str, min_enh: float = 300.0, bg_ratio: int = 20) -> np.ndarray:
     import rasterio
 
     with h5netcdf.File(l1b, "r") as f:
@@ -30,39 +30,37 @@ def empirical(l1b: str, l2b: str, min_enh: float = 300.0) -> np.ndarray:
         wl = np.asarray(f.groups["sensor_band_parameters"].variables["wavelengths"][:])
         gx = np.asarray(f.groups["location"].variables["glt_x"][:], np.int32)
         gy = np.asarray(f.groups["location"].variables["glt_y"][:], np.int32)
-        with rasterio.open(l2b) as src:  # L2B is on the orthorectified GLT grid
-            enh_o = src.read(1).astype(np.float32)
-            enh_o[enh_o < -9000] = np.nan
-        # carry enhancement back to swath geometry via the GLT
         nrow, ncol, nb = rad.shape
-        enh = np.full((nrow, ncol), np.nan, np.float32)
-        v = (gx > 0) & (gy > 0) & np.isfinite(enh_o[: gx.shape[0], : gx.shape[1]])
-        enh[gy[v] - 1, gx[v] - 1] = enh_o[: gx.shape[0], : gx.shape[1]][v]
-
         win = (wl >= 2100) & (wl <= 2500)
-        k = np.zeros(nb, np.float64)
         bidx = np.where(win)[0]
-        # use plume pixels plus an equal number of background pixels per column block
-        rows, cols = np.where(np.isfinite(enh))
-        plume = enh[rows, cols] > min_enh
-        rng = np.random.default_rng(0)
-        bg = np.where(~plume)[0]
-        sel = np.concatenate([np.where(plume)[0], rng.choice(bg, min(bg.size, 20 * max(plume.sum(), 1)), replace=False)])
-        rows, cols = rows[sel], cols[sel]
-        y = enh[rows, cols].astype(np.float64)
-        order = np.argsort(rows)
-        rows, cols, y = rows[order], cols[order], y[order]
-        L = np.stack([np.asarray(rad[int(r), int(c), bidx[0]:bidx[-1] + 1]) for r, c in zip(rows, cols)]).astype(np.float64)
-    logL = np.log(np.clip(L, 1e-6, None))
-    # demean per detector column (removes a_b(column)), then slope through origin
+        b0, b1 = int(bidx[0]), int(bidx[-1]) + 1
+        swir = np.asarray(rad[:, :, b0:b1], dtype=np.float32)  # one read, ~0.5 GB
+    with rasterio.open(l2b) as src:  # L2B enhancement lives on the GLT ortho grid
+        enh_o = src.read(1).astype(np.float32)
+    enh_o[enh_o <= -9000] = np.nan
+    h, w = min(gx.shape[0], enh_o.shape[0]), min(gx.shape[1], enh_o.shape[1])
+    gx, gy, enh_o = gx[:h, :w], gy[:h, :w], enh_o[:h, :w]
+    enh = np.full((nrow, ncol), np.nan, np.float32)  # back to swath geometry
+    v = (gx > 0) & (gy > 0) & np.isfinite(enh_o)
+    enh[gy[v] - 1, gx[v] - 1] = enh_o[v]
+
+    rows, cols = np.where(np.isfinite(enh) & np.all(swir > 0, axis=2))
+    plume = enh[rows, cols] > min_enh
+    rng = np.random.default_rng(0)
+    bg = np.where(~plume)[0]
+    sel = np.concatenate([np.where(plume)[0], rng.choice(bg, min(bg.size, bg_ratio * max(int(plume.sum()), 50)), replace=False)])
+    rows, cols, y = rows[sel], cols[sel], enh[rows[sel], cols[sel]].astype(np.float64)
+    logL = np.log(swir[rows, cols].astype(np.float64))
+    # remove per-detector-column offsets (a_b(column)), then least-squares slope through origin
     for c in np.unique(cols):
         m = cols == c
         logL[m] -= logL[m].mean(0)
-        y_c = y[m] - y[m].mean()
-        y[m] = y_c
-    k[bidx] = (y @ logL) / (y @ y)
-    print(f"fit on {plume.sum()} plume + {len(y) - plume.sum()} background pixels; min k = {k.min():.3e} at {wl[k.argmin()]:.0f} nm")
-    return k.astype(np.float32)
+        y[m] -= y[m].mean()
+    k = np.zeros(nb, np.float32)
+    k[b0:b1] = ((y @ logL) / (y @ y)).astype(np.float32)
+    print(f"fit on {int(plume.sum())} plume + {len(sel) - int(plume.sum())} background px; "
+          f"deepest absorption {k.min():.3e} /ppm·m at {wl[int(np.argmin(k))]:.0f} nm")
+    return k
 
 
 def main():
