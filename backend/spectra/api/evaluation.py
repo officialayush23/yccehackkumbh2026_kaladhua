@@ -20,6 +20,15 @@ def latest():
     return json.loads(p.read_text())
 
 
+@router.get("/methane")
+def methane():
+    """Methane validation vs NASA L2B (scripts/eval_methane.py), incl. MAPL-EMIT when it has run."""
+    p: Path = settings.spectra_data_dir / "methane_eval.json"
+    if not p.exists():
+        raise HTTPException(404, "methane validation not run yet")
+    return json.loads(p.read_text())
+
+
 @router.post("/run")
 async def run():
     r = await run_in_threadpool(evaluation.run, str(RESULTS()))
