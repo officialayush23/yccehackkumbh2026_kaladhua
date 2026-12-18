@@ -6,7 +6,7 @@ import sys
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import agent, spectra, tiles
+from . import agent, data, spectra, tiles
 
 app = FastAPI(title="SPECTRA", version="0.1.0")
 app.add_middleware(
@@ -18,6 +18,7 @@ app.add_middleware(
 app.include_router(spectra.router)
 app.include_router(tiles.router)
 app.include_router(agent.router)
+app.include_router(data.router)
 
 
 @app.get("/health")
