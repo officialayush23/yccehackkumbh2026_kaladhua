@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
-import { api, eventsUrl, reportUrl } from "@/lib/api"
+import { api, followInvestigation, reportUrl } from "@/lib/api"
 import { DocFrame } from "@/components/doc-frame"
 
 type Step = { node: string; status: string; ms: number; detail?: unknown }
@@ -41,17 +41,19 @@ export function InvestigatePage() {
   const [busy, setBusy] = React.useState(false)
   const [err, setErr] = React.useState<string>()
 
-  const listen = (id: string) => {
-    const es = new EventSource(eventsUrl(id))
-    es.onmessage = (e) => {
-      const m = JSON.parse(e.data)
+  const stopRef = React.useRef<() => void>(undefined)
+  const seqRef = React.useRef(0)
+  React.useEffect(() => () => stopRef.current?.(), [])
+
+  const listen = (id: string, since: number) => {
+    stopRef.current?.()
+    stopRef.current = followInvestigation(id, since, (m) => {
       if (m.type === "step") setSteps((s) => [...s, ...m.log])
       if (m.type === "interrupt") setPending({ id, plan: m.data?.[0]?.plan })
       if (m.report) setReport(m.report.narrative)
       if (m.type === "error") setErr(m.error)
-      if (m.type === "end") { es.close(); setBusy(false) }
-    }
-    es.onerror = () => { es.close(); setBusy(false) }
+    }, (final, seq) => { seqRef.current = seq; if (final) setBusy(false) },
+    (msg) => { setErr(msg); setBusy(false) })
   }
 
   const run = async () => {
@@ -59,7 +61,8 @@ export function InvestigatePage() {
     try {
       const { id } = await api.startInvestigation(task)
       setInvId(id)
-      listen(id)
+      seqRef.current = 0
+      listen(id, 0)
     } catch (e: any) { setErr(e.message); setBusy(false) }
   }
 
@@ -67,8 +70,10 @@ export function InvestigatePage() {
     if (!pending) return
     const id = pending.id
     setPending(undefined); setBusy(true)
-    listen(id)
-    await api.approve(id, ok)
+    try {
+      await api.approve(id, ok)
+      listen(id, seqRef.current)
+    } catch (e: any) { setErr(e.message); setBusy(false) }
   }
 
   const byNode = new Map(steps.map((s) => [s.node, s]))

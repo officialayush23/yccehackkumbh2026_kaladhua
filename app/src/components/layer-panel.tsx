@@ -71,7 +71,34 @@ export function LayerPanel({ sceneId, layer, onFly, onScene }: { sceneId?: strin
           ))}
         </div>
       ) : null}
+      {s.comparison ? <BaselineVsModel c={s.comparison} /> : null}
       {s.lowest?.length ? <span className="text-[11.5px] text-ink-3">Sectors: rows A–F north to south, columns 1–6 west to east. Click one to fly there.</span> : null}
     </section>
+  )
+}
+
+/** Baseline next to our model, with the number that compares them. Used under every map layer and on the methane card. */
+export function BaselineVsModel({ c }: { c: NonNullable<LayerStats["comparison"]> }) {
+  const v = c.model.value
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-line p-3 text-[12.5px]">
+      <span className="text-[11.5px] font-medium text-ink-3 uppercase">Baseline vs our model</span>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-1 rounded-lg bg-(--soft) p-2.5">
+          <span className="text-[11px] text-ink-3 uppercase">Baseline</span>
+          <b className="font-medium">{c.baseline.name}</b>
+          <span className="text-ink-2">{c.baseline.what}</span>
+          <span className="text-ink-2">{c.baseline.score}</span>
+        </div>
+        <div className="flex flex-col gap-1 rounded-lg p-2.5" style={{ background: "#E3F2FD" }}>
+          <span className="text-[11px] text-ink-3 uppercase">Our model</span>
+          <b className="font-medium">{c.model.name}</b>
+          <span className="text-ink-2">{c.model.what}</span>
+          {v ? <span>On this date: median <b>{v.median}</b> {c.model.unit} (10th–90th percentile {v.p10}–{v.p90}) over {v.pixels.toLocaleString()} pixels</span> : null}
+          <span className="text-ink-2">{c.model.score}</span>
+        </div>
+      </div>
+      {c.verdict ? <span className="text-ink-2">{c.verdict}</span> : null}
+    </div>
   )
 }

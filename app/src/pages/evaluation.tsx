@@ -143,7 +143,7 @@ function Models({ d }: { d: any }) {
           <span className="text-ink-2">A neural-network ensemble trained on 40,000 canopy spectra simulated by the PROSPECT-D + 4SAIL radiative-transfer model, the approach of ESA's Sentinel-2 biophysical processor. The physics provides the labels.</span>
           {s2 ? (
             <table className="w-full tabular-nums">
-              <thead><tr className="text-left text-ink-3"><th className="py-1 font-normal">held-out simulations, R²</th><th className="font-normal">model, Sentinel-2</th><th className="font-normal">model, EMIT</th><th className="font-normal">NDRE straight-line fit</th></tr></thead>
+              <thead><tr className="text-left text-ink-3"><th className="py-1 font-normal">held-out simulations, R²</th><th className="font-normal">Our model, Sentinel-2</th><th className="font-normal">Our model, EMIT</th><th className="font-normal">Baseline: NDRE straight-line fit</th></tr></thead>
               <tbody>{(["cab", "ccc", "cw"] as const).map((k) => (
                 <tr key={k} className="border-t border-line"><td className="py-1">{({ cab: "leaf chlorophyll", ccc: "canopy chlorophyll", cw: "leaf water" } as any)[k]}</td><td className="font-semibold">{r2(s2[k]?.model)}</td><td className="font-semibold">{r2(em?.[k]?.model)}</td><td>{r2(s2[k]?.ndre_linear_baseline)}</td></tr>
               ))}</tbody>
@@ -157,7 +157,7 @@ function Models({ d }: { d: any }) {
           <b>Lakes: chlorophyll-a in mg/m³ (MDN, Pahlevan et al. 2020), pretrained, not validated locally</b>
           {lakes ? (
             <table className="w-full tabular-nums">
-              <thead><tr className="text-left text-ink-3"><th className="py-1 font-normal">lake</th><th className="font-normal">median chl-a over 13 dates</th><th className="font-normal">range</th><th className="font-normal">moves with NDCI across dates (Spearman)</th></tr></thead>
+              <thead><tr className="text-left text-ink-3"><th className="py-1 font-normal">lake</th><th className="font-normal">Our model: median chl-a over 13 dates</th><th className="font-normal">range</th><th className="font-normal">agrees with baseline NDCI across dates (Spearman)</th></tr></thead>
               <tbody>{Object.entries(lakes).map(([n, v]) => (
                 <tr key={n} className="border-t border-line"><td className="py-1">{n}</td><td className="font-semibold">{v.median_of_medians?.toFixed(0)} mg/m³</td><td>{v.min?.toFixed(0)}–{v.max?.toFixed(0)}</td><td>{v.spearman_lake_median_chla_vs_ndci_over_dates?.toFixed(2)}</td></tr>
               ))}</tbody>
@@ -173,7 +173,7 @@ function Models({ d }: { d: any }) {
               <table className="w-full tabular-nums">
                 <thead><tr className="text-left text-ink-3"><th className="py-1 font-normal">detector</th><th className="font-normal">setting</th><th className="font-normal">Delhi NCR</th><th className="font-normal">Nagpur (no NASA plumes)</th></tr></thead>
                 <tbody>{md.rows.map((x: any) => (
-                  <tr key={x.detector} className="border-t border-line align-top"><td className="py-1 pr-3">{x.detector}</td><td className="pr-3 text-ink-2">{x.setting}</td><td className="pr-3 font-semibold">{det(x.delhi)}</td><td>{x.nagpur ? `${x.nagpur.fa} false alarms` : "–"}</td></tr>
+                  <tr key={x.detector} className="border-t border-line align-top"><td className="py-1 pr-3"><span className="text-ink-3">{/\(ours\)/.test(x.detector) ? "Our model: " : "Baseline: "}</span>{x.detector.replace(" (ours)", "")}</td><td className="pr-3 text-ink-2">{x.setting}</td><td className="pr-3 font-semibold">{det(x.delhi)}</td><td>{x.nagpur ? `${x.nagpur.fa} false alarms` : "–"}</td></tr>
                 ))}</tbody>
               </table>
               <span className="text-ink-3">A plume counts as found when a detection overlaps NASA's human-reviewed outline. With 9 plumes in the test set, one plume more or less changes the rate by 11 points.</span>

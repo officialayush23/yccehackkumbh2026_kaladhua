@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what was asked, what was done, what is left. See `docs/HANDOFF.md` for the overall state.
 
+## 19 Dec 2026, 02:15 IST: baseline vs our model in the UI; investigation continues after approval
+
+Asked: state plainly in the UI what the baseline is and what our model shows; fix the investigation stopping after the approval step.
+
+| # | Change | Where | Status |
+|---|---|---|---|
+| 1 | Every map layer's "On the map" card has a "Baseline vs our model" block: the baseline method, our method, and the number that compares them (from the evaluation files) | `spectra/layer_stats.py` `comparison()`, `components/layer-panel.tsx` `BaselineVsModel` | done, checked in browser |
+| 2 | Methane card: table of the 3 baselines and our 2 models on the same Delhi NCR test, each row labelled "Baseline" or "Our model"; "On the map now" says what NASA confirmed and what our model flagged on the shown scene | `components/methane-plumes.tsx` | done, checked |
+| 3 | Evaluation page column headers say "Baseline" and "Our model" | `pages/evaluation.tsx` | done |
+| 4 | Investigation stream: the engine keeps every message per investigation; each stream replays from `?since=`, so the stream opened after Approve, a reconnect or a second tab never loses or steals messages. The client reconnects up to 8 times from its last message | `spectra/api/agent.py`, `followInvestigation` in `lib/api.ts`, `pages/investigate.tsx`, `RunView` in `pages/workspace.tsx` | done: API test and browser test, brief shown 54 s after Approve |
+| 5 | District brief was cut off mid-sentence (reasoning tokens used up the 2,048-token cap). Cap raised to 6,000, retried with less reasoning if still cut, and marked incomplete if so | `spectra/agent/llm.py` | done: brief 109 to 1,586 characters |
+
+Left: investigations started before an engine restart cannot be followed (in-memory log; the stored report in Supabase is still listed). Open-Meteo wind licence question still open.
+
 ## 19 Dec 2026, 01:50 IST: round-2 fixes, status
 
 | # | Problem | Fix | Status |

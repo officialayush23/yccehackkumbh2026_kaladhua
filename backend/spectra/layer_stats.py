@@ -123,6 +123,10 @@ def stats(scene_id: str, layer: str) -> dict:
                           "median": round(float(np.median(v[m])), 3), "ha": round(float(m.sum()) * HA, 1)})
         cells.sort(key=lambda c: c["median"])
         out["lowest"], out["highest"] = cells[:3], cells[::-1][:3]
+    try:
+        out["comparison"] = comparison(scene_id, layer)
+    except Exception as e:  # a missing model file must not hide the layer statistics
+        out["comparison_error"] = str(e)
     if layer == "quality":
         q = temporal.scene_arrays(scene_id)["q"]
         n = q.size
@@ -137,3 +141,74 @@ def stats(scene_id: str, layer: str) -> dict:
         out["per_date"] = per
         out["cloudiest"] = sorted(per, key=lambda x: -(x["cloud_pct"] + x["shadow_pct"]))[:3]
     return out
+
+
+def _ml_eval() -> dict:
+    import json
+
+    from .config import settings
+
+    p = settings.spectra_data_dir / "ml_eval.json"
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def comparison(scene_id: str, layer: str) -> dict | None:
+    """Baseline vs our model for this layer, with the numbers that back the comparison. None when no model applies."""
+    import json
+
+    from .config import settings
+
+    root = settings.scenes_dir / scene_id
+    ml = _ml_eval()
+    tr = (ml.get("prosail_training") or {}).get("sentinel2", {}).get("per_variable", {})
+    ct = (ml.get("prosail_apply") or {}).get("confounder_totals_all_dates", {})
+    pick = lambda k: next((v for n, v in ct.items() if n.startswith(k)), None)  # noqa: E731
+    v, keep = _values(scene_id, layer) if layer in LEGENDS else (None, None)
+
+    def model_median(fname, scale=1.0):
+        f = root / fname
+        if not f.exists() or keep is None:
+            return None
+        m = np.load(f, mmap_mode="r")
+        x = np.asarray(m)[keep] if m.shape == keep.shape else np.array([])
+        x = x[np.isfinite(x)]
+        return None if not x.size else {"median": round(float(np.median(x)) * scale, 3), "p10": round(float(np.percentile(x, 10)) * scale, 3),
+                                         "p90": round(float(np.percentile(x, 90)) * scale, 3), "pixels": int(x.size)}
+
+    if layer == "ndre":
+        cab = tr.get("cab", {})
+        idx, mod = pick("index + masks + multi-date"), pick("model CCC p10 + masks + multi-date")
+        return {"baseline": {"name": "Red-edge index NDRE (this map)", "what": "a unitless ratio of two bands; says 'lower than usual', not how much chlorophyll",
+                             "score": f"explains R\u00b2 {cab.get('ndre_linear_baseline', {}).get('r2', 0):.2f} of leaf chlorophyll on held-out simulations"},
+                "model": {"name": "PROSAIL hybrid retrieval (neural-network ensemble trained on 40,000 radiative-transfer simulations)",
+                          "what": "leaf chlorophyll in \u00b5g/cm\u00b2", "value": model_median("cab.npy"), "unit": "\u00b5g/cm\u00b2",
+                          "score": f"explains R\u00b2 {cab.get('model', {}).get('r2', 0):.2f} of leaf chlorophyll on the same held-out simulations"},
+                "verdict": (f"The model gives chlorophyll in physical units and fits simulations far better, but on real fields it does not cut false "
+                            f"alarms: {100 * (idx or {}).get('precision', 0):.1f}% of the index pipeline's flags are on cropland against "
+                            f"{100 * (mod or {}).get('precision', 0):.1f}% for the model. Alerts therefore stay on the index; the model adds the units.") if idx and mod else None}
+    if layer == "ndmi":
+        cw = tr.get("cw", {})
+        return {"baseline": {"name": "Moisture index NDMI (this map)", "what": "a unitless ratio; mixes leaf water and soil water",
+                             "score": "NDRE carries no water information (R\u00b2 0.00), so only NDMI or a model can see water"},
+                "model": {"name": "PROSAIL hybrid retrieval", "what": "leaf water thickness in g/cm\u00b2 (= cm of water)", "value": model_median("cw.npy"), "unit": "g/cm\u00b2",
+                          "score": f"explains R\u00b2 {cw.get('model', {}).get('r2', 0):.2f} of leaf water on held-out simulations"},
+                "verdict": "Use NDMI to see where it is dry; the model says how much water the leaves hold. Neither is checked against field samples here."}
+    if layer == "algae":
+        mdn = ml.get("mdn_apply") or {}
+        sp = next((s for s in mdn.get("per_scene", []) if s.get("scene") == scene_id), {})
+        return {"baseline": {"name": "Algae index NDCI (this map)", "what": "a unitless ratio; ranks lakes but gives no concentration",
+                             "score": "classes low / moderate / high / bloom risk from Mishra & Mishra 2012 thresholds"},
+                "model": {"name": "MDN chlorophyll-a (Pahlevan et al. 2020), pretrained on 2,943 in-situ samples worldwide",
+                          "what": "chlorophyll-a in mg/m\u00b3", "value": model_median("chla_mdn.npy"), "unit": "mg/m\u00b3",
+                          "score": f"agrees with NDCI pixel by pixel on this date (Spearman {sp.get('spearman_chla_vs_ndci', float('nan')):.2f})" if sp else "not run on this date"},
+                "verdict": "Pretrained, not validated locally: there are no Nagpur lake samples. The algae class stays on NDCI; the model adds an estimated concentration."}
+    if layer == "severity":
+        p = settings.spectra_data_dir / "eval_results.json"
+        a = json.loads(p.read_text()).get("confounders_agriculture", {}) if p.exists() else {}
+        return {"baseline": {"name": "Naive rule: flag the lowest 10% of NDRE in the photo", "what": "what a single-index dashboard does",
+                             "score": f"{a.get('naive_false_positives', 0):,} flagged pixels are not cropland (ESA WorldCover)"},
+                "model": {"name": "SPECTRA: cloud and shadow masks, green-canopy gate, multi-date differencing, each field against its own history",
+                          "what": "stress classes healthy / watch / moderate / severe", "value": None,
+                          "score": f"{a.get('spectra_false_positives', 0):,} flagged pixels are not cropland, {100 * a.get('fp_reduction', 0):.1f}% fewer false alarms"},
+                "verdict": "Graded on this area's latest date against ESA WorldCover land cover, which no SPECTRA step reads."} if a else None
+    return None

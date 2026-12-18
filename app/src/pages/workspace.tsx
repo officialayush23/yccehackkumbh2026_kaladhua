@@ -9,7 +9,7 @@ import { GroundVerdict } from "@/pages/explore"
 import { TemporalPanel } from "@/components/temporal-panel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { api, eventsUrl, reportUrl, type Brief, type ChatAction, type ChatCard, type ChatResponse, type ChatSummary, type PixelResponse, type SeriesResponse } from "@/lib/api"
+import { api, followInvestigation, reportUrl, type Brief, type ChatAction, type ChatCard, type ChatResponse, type ChatSummary, type PixelResponse, type SeriesResponse } from "@/lib/api"
 import { useScenes } from "@/lib/scenes"
 
 type Msg = { role: "user" | "agent"; text: string; cards?: ChatCard[]; intent?: string; router?: string; ms?: number; runId?: string }
@@ -18,7 +18,7 @@ type Step = { node: string; status: string; ms: number }
 const OVERLAYS = [
   { id: "", label: "True colour", why: "What a camera sees." },
   { id: "quality", label: "Clouds & quality", why: "Cyan = cloud, light blue = cirrus, purple = cloud shadow, navy = water. These pixels are never scored." },
-  { id: "severity", label: "Crop severity", why: "Red severe · orange moderate · yellow watch · green healthy. Red-edge chlorophyll vs other fields on the same date." },
+  { id: "severity", label: "Crop severity", why: "Red severe Â· orange moderate Â· yellow watch Â· green healthy. Red-edge chlorophyll vs other fields on the same date." },
   { id: "ndre", label: "NDRE red-edge", why: "Canopy chlorophyll. Green high, red low. Falls before leaves visibly yellow." },
   { id: "ndvi", label: "NDVI", why: "How much green canopy. Below 0.2 bare, roofs or water." },
   { id: "ndmi", label: "NDMI moisture", why: "Leaf water from SWIR. Falling while NDVI holds = water stress." },
@@ -34,7 +34,7 @@ const SUGGEST = [
   "What is NDRE and why is it earlier than RGB?",
   "How accurate is SPECTRA?",
   "Methane status?",
-  "Run a full investigation of crop stress around Nagpur, Oct–Dec 2026",
+  "Run a full investigation of crop stress around Nagpur, Octâ€“Dec 2026",
 ]
 
 const GRAPH = ["parse_task", "validate_plan", "approval_gate", "discover", "quality_gate", "run_agriculture", "run_water", "run_methane", "confounders", "temporal", "evidence", "write_report"]
@@ -63,12 +63,12 @@ export function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onSc
       <div className="flex flex-col gap-2 rounded-2xl bg-(--soft) p-3">
         <span className="text-[11.5px] font-medium text-ink-3 uppercase">Context</span>
         <div className="flex flex-wrap gap-1.5 text-[12px]">
-          <Badge variant="outline">Area: {c.area ?? "–"}</Badge>
-          <Badge variant="outline">Date: {c.date ?? "–"}</Badge>
+          <Badge variant="outline">Area: {c.area ?? "â€“"}</Badge>
+          <Badge variant="outline">Date: {c.date ?? "â€“"}</Badge>
           <Badge variant="outline">Mission: {c.mission ?? "all"}</Badge>
           {c.goal ? <Badge variant="phys">Goal: {c.goal}</Badge> : null}
         </div>
-        <span className="text-[12px] text-ink-2">{c.dates_available.length} Sentinel-2 dates{c.emit_scenes.length ? ` · ${c.emit_scenes.length} NASA EMIT scene(s)` : ""}</span>
+        <span className="text-[12px] text-ink-2">{c.dates_available.length} Sentinel-2 dates{c.emit_scenes.length ? ` Â· ${c.emit_scenes.length} NASA EMIT scene(s)` : ""}</span>
       </div>
     )
   }
@@ -110,13 +110,13 @@ export function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onSc
     const s = c.severity_counts
     return (
       <div className="flex flex-col gap-2 rounded-2xl bg-(--soft) p-3 text-[12.5px]">
-        <span className="text-[13px] font-semibold">Brief · {c.date}</span>
+        <span className="text-[13px] font-semibold">Brief Â· {c.date}</span>
         <div className="flex h-2.5 overflow-hidden rounded-full bg-card">
           {(["severe", "moderate", "watch", "healthy"] as const).map((k) => (
             <div key={k} style={{ width: `${(s[k] / Math.max(c.assessed, 1)) * 100}%`, background: { severe: "#C62828", moderate: "#F57C00", watch: "#FDD835", healthy: "#2E7D32" }[k] }} />
           ))}
         </div>
-        <span className="text-ink-2">{s.severe.toLocaleString()} severe · {s.moderate.toLocaleString()} moderate · {c.hotspots.length} hotspots · {c.water_pixels.toLocaleString()} water px</span>
+        <span className="text-ink-2">{s.severe.toLocaleString()} severe Â· {s.moderate.toLocaleString()} moderate Â· {c.hotspots.length} hotspots Â· {c.water_pixels.toLocaleString()} water px</span>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => onOpenBrief(c)}><FileTextIcon />Open brief</Button>
           {c.hotspots[0] ? <Button size="sm" variant="outline" onClick={() => onFly(c.hotspots[0].lon, c.hotspots[0].lat)}>Go to worst patch</Button> : null}
@@ -128,14 +128,14 @@ export function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onSc
     if (!c.water) return <div className="rounded-2xl bg-(--soft) p-3 text-[12.5px]">Evaluation not run on this machine yet.</div>
     const row = (label: string, v: any) => v ? (
       <div className="flex items-center justify-between"><span className="text-ink-2">{label}</span>
-        <span className="tabular-nums">{v.naive_false_positives?.toLocaleString()} → <b>{v.spectra_false_positives?.toLocaleString()}</b> <Badge variant="pass">−{(Math.floor((v.fp_reduction ?? 0) * 1000) / 10).toFixed(1)}%</Badge></span></div>) : null
+        <span className="tabular-nums">{v.naive_false_positives?.toLocaleString()} â†’ <b>{v.spectra_false_positives?.toLocaleString()}</b> <Badge variant="pass">âˆ’{(Math.floor((v.fp_reduction ?? 0) * 1000) / 10).toFixed(1)}%</Badge></span></div>) : null
     return (
       <div className="flex flex-col gap-1.5 rounded-2xl bg-(--soft) p-3 text-[12.5px]">
         <span className="text-[13px] font-semibold">False alarms vs a naive single-index threshold</span>
         {row("Water (raw NDCI)", c.water)}
         {row("Crops (raw NDRE)", c.agriculture)}
-        {c.lead_time?.ndre_detected_fraction != null ? <span className="text-ink-2">Cropland change caught: red-edge {(c.lead_time.ndre_detected_fraction * 100).toFixed(1)}% vs RGB {(c.lead_time.vari_detected_fraction * 100).toFixed(1)}% · median lead {c.lead_time.lead_days_median} days</span> : null}
-        {c.methane ? <span className="text-ink-2">Methane: {c.methane.spectra_hit}/{c.methane.nasa_plumes} NASA plumes hit (our detector){c.methane.mapl_hit_eval != null ? ` · MAPL ${c.methane.mapl_hit_eval}/${c.methane.nasa_plumes}` : ""}</span> : null}
+        {c.lead_time?.ndre_detected_fraction != null ? <span className="text-ink-2">Cropland change caught: red-edge {(c.lead_time.ndre_detected_fraction * 100).toFixed(1)}% vs RGB {(c.lead_time.vari_detected_fraction * 100).toFixed(1)}% Â· median lead {c.lead_time.lead_days_median} days</span> : null}
+        {c.methane ? <span className="text-ink-2">Methane: {c.methane.spectra_hit}/{c.methane.nasa_plumes} NASA plumes hit (our detector){c.methane.mapl_hit_eval != null ? ` Â· MAPL ${c.methane.mapl_hit_eval}/${c.methane.nasa_plumes}` : ""}</span> : null}
       </div>
     )
   }
@@ -146,7 +146,7 @@ export function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onSc
       <div className="flex flex-col gap-1.5 rounded-2xl p-3 text-[12.5px]" style={{ background: "var(--m-ch4-bg)" }}>
         <span className="text-[13px] font-semibold" style={{ color: "var(--m-ch4)" }}>Methane vs NASA reviewed plumes</span>
         <span>SPECTRA matched filter: <b>{s.spectra_hit}/{s.nasa_plumes}</b> plumes, {s.spectra_false_patches} false patches, r = {s.pearson_r?.toFixed?.(2)}</span>
-        {s.mapl_hit_eval != null ? <span>MAPL-EMIT: <b>{s.mapl_hit_eval}/{s.nasa_plumes}</b> held-out{s.mapl_hit_calibration != null ? ` · ${s.mapl_hit_calibration}/${s.nasa_plumes} calibration` : ""}</span> : null}
+        {s.mapl_hit_eval != null ? <span>MAPL-EMIT: <b>{s.mapl_hit_eval}/{s.nasa_plumes}</b> held-out{s.mapl_hit_calibration != null ? ` Â· ${s.mapl_hit_calibration}/${s.nasa_plumes} calibration` : ""}</span> : null}
         {s.consensus_hit_eval != null ? <span>Consensus (MAPL proposes, our physics confirms): <b>{s.consensus_hit_eval}/{s.nasa_plumes}</b> held-out, {s.consensus_false_patches} false patches</span> : null}
         <span className="text-ink-2">Treat methane output as candidates to verify, not detections.</span>
       </div>
@@ -162,20 +162,24 @@ export function RunView({ id, onBrief }: { id: string; onBrief: () => void }) {
   const [done, setDone] = React.useState(false)
   const [report, setReport] = React.useState<string>()
   const [err, setErr] = React.useState<string>()
-  const listen = React.useCallback(() => {
-    const es = new EventSource(eventsUrl(id))
-    es.onmessage = (e) => {
-      const m = JSON.parse(e.data)
+  const stopRef = React.useRef<() => void>(undefined)
+  const seqRef = React.useRef(0)
+  const listen = React.useCallback((since: number) => {
+    stopRef.current?.()
+    if (since === 0) { setSteps([]); setReport(undefined) }
+    stopRef.current = followInvestigation(id, since, (m) => {
       if (m.type === "step") setSteps((s) => [...s, ...m.log])
       if (m.type === "interrupt") setPlan(m.data?.[0]?.plan ?? {})
       if (m.report) setReport(m.report.narrative)
       if (m.type === "error") setErr(m.error)
-      if (m.type === "end") { es.close(); setDone(true) }
-    }
-    es.onerror = () => es.close()
+    }, (final, seq) => { seqRef.current = seq; if (final) setDone(true) },
+    (msg) => setErr(msg))
   }, [id])
-  React.useEffect(() => { listen() }, [listen])
-  const decide = async (ok: boolean) => { const p = plan; setPlan(undefined); if (!p) return; listen(); await api.approve(id, ok) }
+  React.useEffect(() => { listen(0); return () => stopRef.current?.() }, [listen])
+  const decide = async (ok: boolean) => {
+    const p = plan; setPlan(undefined); if (!p) return
+    try { await api.approve(id, ok); listen(seqRef.current) } catch (e: any) { setErr(e.message) }
+  }
   const seen = new Map(steps.map((s) => [s.node, s]))
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-(--soft) p-3 text-[12.5px]">
@@ -199,7 +203,7 @@ export function RunView({ id, onBrief }: { id: string; onBrief: () => void }) {
         </div>
       ) : null}
       {err ? <span className="text-fail">{err}</span> : null}
-      {report ? <p className="whitespace-pre-wrap text-ink-2">{report.slice(0, 900)}{report.length > 900 ? "…" : ""}</p> : null}
+      {report ? <p className="whitespace-pre-wrap text-ink-2">{report.slice(0, 900)}{report.length > 900 ? "â€¦" : ""}</p> : null}
       {done ? <div className="flex gap-2"><a className="text-blue-2" href={reportUrl(id, "md")} download>Download brief</a><button className="text-blue-2" onClick={onBrief}>Open district brief</button></div> : null}
     </div>
   )
@@ -248,7 +252,7 @@ export function Inspector({ px, series, brief, tab, setTab, onFly, onClose }: {
             <GroundVerdict px={px} />
           <SpectrumChart wavelengths={px.wavelengths} traces={traces} units={px.units} sparse={px.wavelengths.length < 20} />
             {px.uncertainty_source ? <span className="text-[11.5px] text-ink-3">Shaded band: {px.uncertainty_source}.</span> : null}
-            {series ? <TemporalPanel data={series} current={px.acquired?.slice(0, 10)} /> : <span className="text-[12px] text-ink-3">Loading temporal change…</span>}
+            {series ? <TemporalPanel data={series} current={px.acquired?.slice(0, 10)} /> : <span className="text-[12px] text-ink-3">Loading temporal changeâ€¦</span>}
           </div>
         )
       ) : (
@@ -375,7 +379,7 @@ export function WorkspacePage() {
           <span className="flex size-8 items-center justify-center rounded-full bg-foreground text-background"><SparklesIcon className="size-4" /></span>
           <div className="flex flex-col">
             <span className="text-[14px] font-semibold">SPECTRA analyst</span>
-            <span className="text-[11.5px] text-ink-3">Plans with DeepSeek · every number from the local engine</span>
+            <span className="text-[11.5px] text-ink-3">Plans with DeepSeek Â· every number from the local engine</span>
           </div>
           <div className="ml-auto flex gap-1">
             <button onClick={toggleHistory} title="Past conversations (saved in Supabase)" className={`flex size-8 items-center justify-center rounded-full ${showHistory ? "bg-foreground text-background" : "hover:bg-(--soft)"}`}><HistoryIcon className="size-4" /></button>
@@ -385,13 +389,13 @@ export function WorkspacePage() {
         {showHistory ? (
           <div className="flex max-h-[45%] flex-col gap-1 overflow-y-auto border-b border-line px-3 py-2">
             <span className="px-1 text-[11px] font-medium text-ink-3 uppercase">Saved conversations</span>
-            {history === undefined ? <span className="px-1 py-2 text-[12.5px] text-ink-3">Loading…</span>
+            {history === undefined ? <span className="px-1 py-2 text-[12.5px] text-ink-3">Loadingâ€¦</span>
               : history.length === 0 ? <span className="px-1 py-2 text-[12.5px] text-ink-3">Nothing saved yet. Conversations are stored once Supabase is connected.</span>
               : history.map((h) => (
                 <button key={h.id} onClick={() => openChat(h.id)}
                   className={`flex flex-col rounded-xl px-2.5 py-1.5 text-left hover:bg-(--soft) ${h.id === session ? "bg-(--soft)" : ""}`}>
                   <span className="truncate text-[13px]">{h.title || "Conversation"}</span>
-                  <span className="text-[11px] text-ink-3">{new Date(h.updated_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {h.turns} question{h.turns === 1 ? "" : "s"}{h.context?.mission ? ` · ${h.context.mission}` : ""}</span>
+                  <span className="text-[11px] text-ink-3">{new Date(h.updated_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} Â· {h.turns} question{h.turns === 1 ? "" : "s"}{h.context?.mission ? ` Â· ${h.context.mission}` : ""}</span>
                 </button>
               ))}
           </div>
@@ -402,16 +406,16 @@ export function WorkspacePage() {
               <div className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed ${m.role === "user" ? "bg-foreground text-background" : "bg-(--soft)"}`}>{m.text}</div>
               {m.cards?.map((c, j) => <div key={j} className="w-full"><CardView c={c} onScene={(id) => { setSceneId(id); setOverlay("quality") }} onFly={fly} onOpenBrief={openBrief} /></div>)}
               {m.runId ? <div className="w-full"><RunView id={m.runId} onBrief={() => sceneRef.current && api.brief(sceneRef.current.scene_id).then(openBrief)} /></div> : null}
-              {m.role === "agent" && m.intent ? <span className="text-[10.5px] text-ink-3">{m.intent} · {m.router === "llm" ? "DeepSeek router" : "rule router"} · {m.ms} ms</span> : null}
+              {m.role === "agent" && m.intent ? <span className="text-[10.5px] text-ink-3">{m.intent} Â· {m.router === "llm" ? "DeepSeek router" : "rule router"} Â· {m.ms} ms</span> : null}
             </div>
           ))}
-          {busy ? <div className="text-[12.5px] text-ink-3">Working…</div> : null}
+          {busy ? <div className="text-[12.5px] text-ink-3">Workingâ€¦</div> : null}
         </div>
         <div className="flex gap-1.5 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
           {SUGGEST.map((s) => <button key={s} onClick={() => send(s)} className="shrink-0 whitespace-nowrap rounded-full bg-(--soft) px-3 py-1 text-[12px] text-ink-2 hover:text-foreground">{s}</button>)}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send(input) }} className="m-3 mt-1 flex items-end gap-2 rounded-2xl bg-(--soft) p-2">
-          <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} placeholder="Ask about crops, lakes, methane, a date or a place (lon, lat)…"
+          <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} placeholder="Ask about crops, lakes, methane, a date or a place (lon, lat)â€¦"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input) } }}
             className="min-h-[44px] flex-1 resize-none bg-transparent px-2 py-1 text-[13.5px] outline-none" />
           <Button size="icon" type="submit" disabled={busy || !input.trim()} aria-label="Send"><ArrowUpIcon /></Button>
@@ -435,7 +439,7 @@ export function WorkspacePage() {
             overlay={["quality", "severity"].includes(overlay) ? overlay : undefined} overlayOpacity={ovOpacity}
             onPick={(lon, lat) => pick(lon, lat)} marker={px?.pixel_center} mapRef={mapRef} />
           <div className="absolute bottom-3 left-3 flex max-w-[440px] flex-col gap-1 rounded-2xl bg-card/95 px-3.5 py-2.5 text-[12px] shadow-sm">
-            <span className="font-medium">{ov.label}{scene ? ` · ${scene.acquired?.slice(0, 10)}` : ""}</span>
+            <span className="font-medium">{ov.label}{scene ? ` Â· ${scene.acquired?.slice(0, 10)}` : ""}</span>
             <span className="text-ink-2">{ov.why}</span>
             {["quality", "severity"].includes(overlay) ? (
               <label className="flex items-center gap-2 text-ink-3">opacity

@@ -85,14 +85,21 @@ def _json(text: str) -> dict:
 
 
 def write_report(task: str, facts: dict) -> str:
-    r = _client().chat.completions.create(
-        model=settings.llm_model,
-        messages=[
-            {"role": "system", "content": REPORT_SYSTEM},
-            {"role": "user", "content": f"TASK: {task}\nFACTS:\n{json.dumps(facts, default=str)[:12000]}"},
-        ],
-        temperature=0.2,
-        max_tokens=2048,
-        extra_body={"reasoning_effort": "medium"},
-    )
-    return r.choices[0].message.content
+    msgs = [
+        {"role": "system", "content": REPORT_SYSTEM},
+        {"role": "user", "content": f"TASK: {task}\nFACTS:\n{json.dumps(facts, default=str)[:12000]}"},
+    ]
+    # Reasoning tokens count against max_tokens, so a long facts pack could cut
+    # the visible brief off mid-sentence. Give room, and if it still stops on the
+    # limit, retry with less reasoning.
+    text = ""
+    for effort, cap in (("medium", 6000), ("low", 6000)):
+        r = _client().chat.completions.create(
+            model=settings.llm_model, messages=msgs, temperature=0.2,
+            max_tokens=cap, extra_body={"reasoning_effort": effort},
+        )
+        c = r.choices[0]
+        text = c.message.content or ""
+        if c.finish_reason != "length" and text.strip():
+            return text
+    return text + "\n\n_(The brief hit the length limit and may be incomplete. The computed facts above are complete.)_"

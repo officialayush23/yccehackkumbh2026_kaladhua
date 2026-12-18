@@ -1,6 +1,6 @@
 # SPECTRA handoff
 
-> **Latest (19 Dec 2026, 01:50 IST):** read `docs/WORKLOG.md` first (newest changes and open items), then `docs/ML_RESULTS.md` (trained models and their honest results) and `docs/PLAN_V2.md`.
+> **Latest (19 Dec 2026, 02:15 IST):** baseline-vs-model labels on every result and the investigation stream fix are in;  read `docs/WORKLOG.md` first (newest changes and open items), then `docs/ML_RESULTS.md` (trained models and their honest results) and `docs/PLAN_V2.md`.
 > Start: `scripts\run-engine.ps1` (engine :8765) and `cd app; npm run dev` (http://localhost:1420). Demo login buttons on the sign-in page (credentials in the git-ignored `app/.env.local`).
 > Methane models: `services/ch4seg/modal_app.py` (deployed Modal app `spectra-ch4seg`, volume `spectra-ch4seg`); run any entrypoint through `services/ch4seg/run.ps1 <entry>`, which retries when the network drops.
 

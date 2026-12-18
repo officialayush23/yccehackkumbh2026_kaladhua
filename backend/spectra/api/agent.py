@@ -7,7 +7,7 @@ import json
 import threading
 import uuid
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from langgraph.types import Command
 from pydantic import BaseModel
@@ -18,7 +18,10 @@ from ..config import settings
 
 router = APIRouter(prefix="/api/investigations", tags=["agent"])
 _graph = None
-_queues: dict[str, asyncio.Queue] = {}
+# Every message of an investigation, in order. Each SSE connection replays from
+# its own offset, so a reconnect, a second tab or the stream opened after the
+# approval step never loses or steals messages.
+_events: dict[str, list[dict]] = {}
 _reports: dict[str, dict] = {}
 ALGO = {"agriculture": "agri-0.1", "water": "water-0.1", "methane": "ch4-ctmf-0.1"}
 
@@ -37,14 +40,16 @@ class TaskIn(BaseModel):
     session_id: str | None = None  # the session that started it: its task tray lists it
 
 
-def _run(inv_id: str, payload, loop: asyncio.AbstractEventLoop):
-    q = _queues[inv_id]
+def _run(inv_id: str, payload):
+    log = _events[inv_id]
+    interrupted = False
     cfg = {"configurable": {"thread_id": inv_id}}
     try:
         for chunk in graph().stream(payload, cfg, stream_mode="updates"):
             for node, upd in chunk.items():
                 if node == "__interrupt__":
                     msg = {"type": "interrupt", "data": [i.value for i in upd]}
+                    interrupted = True
                     persist.update_investigation(inv_id, "awaiting_approval")
                 else:
                     upd = upd or {}
@@ -61,47 +66,63 @@ def _run(inv_id: str, payload, loop: asyncio.AbstractEventLoop):
                         persist.save_results(inv_id, facts.get("results", []), ALGO)
                         persist.save_report(inv_id, facts, rep.get("narrative", ""), (facts.get("plan") or {}).get("district"), settings.llm_model)
                         persist.update_investigation(inv_id, "completed")
-                loop.call_soon_threadsafe(q.put_nowait, msg)
+                log.append(msg)
     except Exception as e:
         persist.update_investigation(inv_id, "failed")
-        loop.call_soon_threadsafe(q.put_nowait, {"type": "error", "error": str(e)})
-    loop.call_soon_threadsafe(q.put_nowait, {"type": "end"})
+        log.append({"type": "error", "error": str(e)})
+        interrupted = False
+    # final=False: the graph paused for approval and will continue after /approve
+    log.append({"type": "end", "final": not interrupted})
 
 
 @router.post("")
 async def create(t: TaskIn):
     inv_id = str(uuid.uuid4())
-    _queues[inv_id] = asyncio.Queue()
+    _events[inv_id] = []
     state = {"investigation_id": inv_id, "task": t.task, "approved": t.approved}
     if t.plan:
         state["plan"] = t.plan
     persist.create_investigation(inv_id, t.task, t.session_id)
-    threading.Thread(target=_run, args=(inv_id, state, asyncio.get_running_loop()), daemon=True).start()
+    threading.Thread(target=_run, args=(inv_id, state), daemon=True).start()
     return {"id": inv_id}
 
 
 @router.post("/{inv_id}/approve")
 async def approve(inv_id: str, approved: bool = True):
-    if inv_id not in _queues:
+    if inv_id not in _events:
         raise HTTPException(404)
-    threading.Thread(target=_run, args=(inv_id, Command(resume=approved), asyncio.get_running_loop()), daemon=True).start()
+    threading.Thread(target=_run, args=(inv_id, Command(resume=approved)), daemon=True).start()
     return {"ok": True}
 
 
 @router.get("/{inv_id}/events")
-async def events(inv_id: str):
-    if inv_id not in _queues:
-        raise HTTPException(404)
-    q = _queues[inv_id]
+async def events(inv_id: str, request: Request, since: int = 0):
+    """Replay messages from `since`, then follow live ones. The stream closes
+    after an `end` message that nothing has followed yet: either the final end,
+    or the pause for approval (open a new stream with `since` after approving)."""
+    if inv_id not in _events:
+        raise HTTPException(404, "investigation not known to this engine (it may have restarted)")
+    log = _events[inv_id]
 
     async def gen():
+        i, idle = max(0, since), 0
         while True:
-            msg = await q.get()
-            yield f"data: {json.dumps(msg, default=str)}\n\n"
-            if msg["type"] in ("end",):
+            if i < len(log):
+                msg = log[i]
+                i += 1
+                idle = 0
+                yield f"id: {i}\ndata: {json.dumps(dict(msg, seq=i), default=str)}\n\n"
+                if msg["type"] == "end" and i >= len(log):
+                    break
+                continue
+            if await request.is_disconnected():
                 break
+            idle += 1
+            if idle % 60 == 0:
+                yield ": keep-alive\n\n"
+            await asyncio.sleep(0.25)
 
-    return StreamingResponse(gen(), media_type="text/event-stream")
+    return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.get("")

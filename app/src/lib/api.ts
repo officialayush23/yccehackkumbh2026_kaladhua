@@ -152,6 +152,11 @@ export type LayerStats = {
   lowest?: { sector: string; lon: number; lat: number; median: number; ha: number }[]
   highest?: { sector: string; lon: number; lat: number; median: number; ha: number }[]
   cloud_pct?: number; shadow_pct?: number
+  comparison?: {
+    baseline: { name: string; what: string; score: string }
+    model: { name: string; what: string; score: string; unit?: string; value: { median: number; p10: number; p90: number; pixels: number } | null }
+    verdict: string | null
+  } | null
   per_date?: { scene_id: string; date: string; cloud_pct: number; shadow_pct: number }[]
   cloudiest?: { scene_id: string; date: string; cloud_pct: number; shadow_pct: number }[]
 }
@@ -163,5 +168,40 @@ export type Area = {
 
 export const tileUrl = (sceneId: string, layer: string) => `${API}/tiles/${sceneId}/${layer}/{z}/{x}/{y}.png`
 export const briefUrl = (sceneId: string, fmt: "md" | "html") => `${API}/api/brief/${sceneId}.${fmt}`
-export const eventsUrl = (id: string) => `${API}/api/investigations/${id}/events`
+export const eventsUrl = (id: string, since = 0) => `${API}/api/investigations/${id}/events?since=${since}`
+
+/** Follow an investigation's event stream from message `since`. The engine keeps
+ *  every message, so a dropped connection reopens where it left off. The stream
+ *  ends at the pause for approval (`onEnd(false, seq)`) or at the finish
+ *  (`onEnd(true, seq)`). Returns a function that stops following. */
+export function followInvestigation(
+  id: string,
+  since: number,
+  onMessage: (m: any) => void,
+  onEnd: (final: boolean, seq: number) => void,
+  onFail: (message: string) => void,
+): () => void {
+  let seq = since, stopped = false, retries = 0
+  let es: EventSource | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const open = () => {
+    if (stopped) return
+    es = new EventSource(eventsUrl(id, seq))
+    es.onmessage = (e) => {
+      const m = JSON.parse(e.data)
+      if (typeof m.seq === "number") seq = m.seq
+      retries = 0
+      if (m.type === "end") { es?.close(); onEnd(!!m.final, seq); return }
+      onMessage(m)
+    }
+    es.onerror = () => {
+      es?.close()
+      if (stopped) return
+      if (++retries > 8) { onFail("Lost the connection to the engine. Check that it is running, then start the investigation again."); return }
+      timer = setTimeout(open, 750 * retries)
+    }
+  }
+  open()
+  return () => { stopped = true; es?.close(); if (timer) clearTimeout(timer) }
+}
 export const reportUrl = (id: string, fmt: "md" | "html") => `${API}/api/investigations/${id}/report.${fmt}`
