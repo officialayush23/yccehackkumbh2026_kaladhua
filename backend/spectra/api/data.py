@@ -68,12 +68,25 @@ def _work(jid: str, req: IngestIn):
             for r in res[: req.n]:
                 _set(jid, status="running", message=f"downloading {r['umm']['GranuleUR']}")
                 files = emit.download([r])
-                main = next(p for p in files if "_MASK_" not in p.name and "_OBS_" not in p.name and p.suffix == ".nc")
+                main = next(p for p in files if "_MASK_" not in p.name and "_OBS_" not in p.name and "UNC" not in p.name and p.suffix == ".nc")
                 mask = next((p for p in files if "_MASK_" in p.name), None)
+                unc = next((p for p in files if "UNC" in p.name and p.suffix == ".nc"), None)
                 _set(jid, message=f"orthorectifying {main.name}")
                 var = "reflectance" if short == "EMITL2ARFL" else "radiance"
                 sid = emit.orthorectify(main, var, bbox=tuple(req.bbox) if var == "reflectance" else None,
                                         mask_path=mask, dtype=np.float16 if var == "reflectance" else np.float32)
+                if var == "reflectance" and unc is not None:
+                    import json as _json
+
+                    _set(jid, message="orthorectifying per-band uncertainty")
+                    crop = _json.loads((settings.scenes_dir / sid / "crop.json").read_text())
+                    emit.ortho_uncertainty(unc, sid, tuple(crop))
+                if var == "radiance":
+                    import re as _re
+
+                    ts = _re.search(r"_(\d{8}T\d{6})", main.name).group(1)
+                    _set(jid, message="fetching NASA L2B CH4 enhancement, uncertainty, sensitivity")
+                    _set(jid, ch4_reference=emit.attach_ch4_reference(sid, ts))
                 if var == "reflectance":
                     from ..ingest import layers, worldcover
 
