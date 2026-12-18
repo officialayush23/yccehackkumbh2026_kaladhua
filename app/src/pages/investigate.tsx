@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { api, eventsUrl, reportUrl } from "@/lib/api"
+import { DocFrame } from "@/components/doc-frame"
 
 type Step = { node: string; status: string; ms: number; detail?: unknown }
 
@@ -32,6 +33,7 @@ const EXAMPLES = [
 
 export function InvestigatePage() {
   const [task, setTask] = React.useState(EXAMPLES[0])
+  const [doc, setDoc] = React.useState(false)
   const [steps, setSteps] = React.useState<Step[]>([])
   const [report, setReport] = React.useState<string>()
   const [pending, setPending] = React.useState<{ id: string; plan: any }>()
@@ -73,6 +75,7 @@ export function InvestigatePage() {
 
   return (
     <div className="grid grid-cols-1 gap-(--space-grid) xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      {doc && invId ? <DocFrame url={reportUrl(invId, "html")} title="Investigation brief" onClose={() => setDoc(false)} /> : null}
       <Card>
         <CardHeader>
           <CardTitle className="text-[17px]">New investigation</CardTitle>
@@ -107,7 +110,7 @@ export function InvestigatePage() {
           {invId && report ? (
             <CardAction className="flex gap-2">
               <Button size="sm" variant="outline" nativeButton={false} render={<a href={reportUrl(invId, "md")} />}><DownloadIcon />Brief .md</Button>
-              <Button size="sm" variant="outline" nativeButton={false} render={<a href={reportUrl(invId, "html")} target="_blank" />}>Print / PDF</Button>
+              <Button size="sm" variant="outline" onClick={() => setDoc(true)}>Open / PDF</Button>
             </CardAction>
           ) : null}
         </CardHeader>
