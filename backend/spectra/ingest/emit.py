@@ -51,16 +51,50 @@ def search(short_name: str, bbox: tuple[float, float, float, float], start: str,
     )
 
 
-SKIP_PARTS = ("_UNC_",)  # uncertainty cubes are ~1.8 GB each and unused here
-
-
-def download(results, dest: Path | None = None) -> list[Path]:
-    """Download only the files we use (skips the uncertainty cube)."""
+def download(results, dest: Path | None = None, uncertainty: bool = True) -> list[Path]:
+    """Download the granule's files. The per-band uncertainty cube (_RFLUNC_, ~1.8 GB)
+    is included by default: the microscope draws it as a ±1σ band on every spectrum."""
     import earthaccess
 
     dest = dest or settings.raw_dir
-    urls = [u for r in results for u in r.data_links() if not any(p in u for p in SKIP_PARTS)]
+    urls = [u for r in results for u in r.data_links() if uncertainty or "UNC" not in u.rsplit("/", 1)[-1]]
     return [Path(p) for p in earthaccess.download(urls, str(dest))]
+
+
+def _ortho_into(data, glt_x, glt_y, nb: int, out, fill, block: int):
+    """Fill an (rows, cols, nb) memmap from swath variable `data` via the GLT, slab by slab."""
+    valid = (glt_x > 0) & (glt_y > 0)
+    rows = glt_x.shape[0]
+    for br in range(0, rows, block):
+        gx, gy, v = glt_x[br : br + block], glt_y[br : br + block], valid[br : br + block]
+        tmp = np.full(gx.shape + (nb,), np.nan, dtype=np.float32)
+        if v.any():
+            sy, sx = gy[v] - 1, gx[v] - 1
+            y0, y1 = int(sy.min()), int(sy.max()) + 1
+            slab = np.asarray(data[y0:y1, :, :], dtype=np.float32)
+            vals = slab[sy - y0, sx, :]
+            vals[vals == fill] = np.nan
+            tmp[v] = vals
+            del slab
+        out[br : br + block] = tmp.astype(out.dtype)
+    out.flush()
+
+
+def ortho_uncertainty(unc_path: Path, scene_id: str, crop: tuple[int, int, int, int] | None):
+    """Orthorectify the L2A reflectance uncertainty cube onto an existing scene grid (unc.npy)."""
+    root = settings.scenes_dir / scene_id
+    with h5netcdf.File(unc_path, "r") as f:
+        var = next(v for v in ("reflectance_uncertainty", "uncertainty") if v in f.variables)
+        data = f.variables[var]
+        loc = f.groups["location"]
+        gx = np.asarray(loc.variables["glt_x"][:], np.int32)
+        gy = np.asarray(loc.variables["glt_y"][:], np.int32)
+        if crop:
+            r0, r1, c0, c1 = crop
+            gx, gy = gx[r0:r1, c0:c1], gy[r0:r1, c0:c1]
+        out = np.lib.format.open_memmap(root / "unc.npy", mode="w+", dtype=np.float16, shape=gx.shape + (data.shape[2],))
+        _ortho_into(data, gx, gy, data.shape[2], out, data.attrs.get("_FillValue", -9999), settings.ingest_row_block)
+        del out
 
 
 def _granule_id(path: Path) -> str:
@@ -141,27 +175,13 @@ def orthorectify(
         )
         root, cube = write_scene(scene_id, meta, rows, cols, dtype=dtype)
 
-        valid = (glt_x > 0) & (glt_y > 0)
-        block = settings.ingest_row_block
-        for br in range(0, rows, block):
-            gx = glt_x[br : br + block]
-            gy = glt_y[br : br + block]
-            v = valid[br : br + block]
-            out = np.full(gx.shape + (len(wl),), np.nan, dtype=np.float32)
-            if v.any():
-                sy, sx = gy[v] - 1, gx[v] - 1
-                y0, y1 = int(sy.min()), int(sy.max()) + 1
-                slab = np.asarray(data[y0:y1, :, :], dtype=np.float32)  # one contiguous slab read
-                vals = slab[sy - y0, sx, :]
-                vals[vals == fill] = np.nan
-                out[v] = vals
-                del slab
-            cube[br : br + block] = out.astype(dtype)
+        _ortho_into(data, glt_x, glt_y, len(wl), cube, fill, settings.ingest_row_block)
         cube.flush()
         del cube
 
     if mask_path is not None:
         _ortho_mask(mask_path, root, (r0, r1, c0, c1))
+    (root / "crop.json").write_text(__import__("json").dumps([r0, r1, c0, c1]))
     return scene_id
 
 
@@ -207,10 +227,15 @@ def main():
         print(i, r["umm"]["GranuleUR"])
     files = download([res[args.index]])
     var = "radiance" if args.short_name == "EMITL1BRAD" else "reflectance"
-    main_nc = next(p for p in files if "_MASK_" not in p.name and "_UNC_" not in p.name and "_OBS_" not in p.name)
+    main_nc = next(p for p in files if "_MASK_" not in p.name and "UNC_" not in p.name and "_OBS_" not in p.name)
     mask_nc = next((p for p in files if "_MASK_" in p.name), None)
+    unc_nc = next((p for p in files if "UNC_" in p.name), None)
     dtype = np.float32 if var == "radiance" else np.float16
     sid = orthorectify(main_nc, var, bbox=tuple(args.bbox) if args.crop else None, mask_path=mask_nc, dtype=dtype)
+    if var == "reflectance" and unc_nc is not None:
+        import json as _json
+
+        ortho_uncertainty(unc_nc, sid, tuple(_json.loads((settings.scenes_dir / sid / "crop.json").read_text())))
     if var == "reflectance":
         write_rgb_cog(sid)
         from .layers import write_mission_indices
@@ -224,3 +249,42 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def attach_ch4_reference(scene_id: str, granule_ts: str) -> dict:
+    """Download NASA's EMIT L2B CH4 enhancement + uncertainty + sensitivity for the same
+    acquisition and store them on the scene grid (ch4_ref / ch4_unc / ch4_sens).
+
+    granule_ts: the acquisition stamp in the granule id, e.g. '20261022T054054'.
+    The L1B scene must be ingested uncropped so the GLT grids match exactly.
+    """
+    import rasterio
+
+    root = settings.scenes_dir / scene_id
+    rows, cols = np.load(root / "cube.npy", mmap_mode="r").shape[:2]
+    res = _search_by_ts("EMITL2BCH4ENH", granule_ts)
+    if not res:
+        return {"status": "no L2B enhancement for this acquisition"}
+    files = download(res)
+    out = {}
+    for p in files:
+        name = p.name.upper()
+        key = "ch4_unc" if "UNCERT" in name else "ch4_sens" if "SENS" in name else "ch4_ref" if "ENH" in name else None
+        if key is None or p.suffix.lower() != ".tif":
+            continue
+        with rasterio.open(p) as src:
+            a = src.read(1).astype(np.float32)
+            a[a <= -9000] = np.nan
+        if a.shape != (rows, cols):
+            out[key] = f"grid mismatch {a.shape} vs {(rows, cols)}"
+            continue
+        np.save(root / f"{key}.npy", a)
+        out[key] = "ok"
+    return out
+
+
+def _search_by_ts(short_name: str, ts: str):
+    import earthaccess
+
+    day = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}"
+    return [r for r in earthaccess.search_data(short_name=short_name, temporal=(day, day), count=200) if ts in r["umm"]["GranuleUR"]]
