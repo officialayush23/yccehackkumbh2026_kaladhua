@@ -63,3 +63,28 @@ Reading: the model does not separate crop stress from look-alikes better than th
 
 - Crops: alerts stay on the index pipeline (it has the better precision). Fields get chlorophyll, leaf water and leaf area in units from the model.
 - Lakes: the algae class stays on NDCI; MDN adds an estimated chl-a in mg/m³ with the "not validated locally" label.
+
+## 4. Methane: plume models trained on NASA's reviewed EMIT plume masks
+
+**Training data.** All 3,631 EMIT plume complexes NASA scientists have reviewed (CMR `EMITL2BCH4PLM` v002), matched to their source enhancement scenes (`EMITL2BCH4ENH`), plus 700 plume-free scenes as negatives. The 133 complexes inside India were removed, so no Indian scene is used in training or validation. 2,699 scenes gave 27,816 training chips of 256 × 256 pixels: the plume chips, the 3 highest-signal plume-free chips per scene (hard negatives) and 2 random ones. Inputs: NASA's enhancement, enhancement/uncertainty, sensitivity and a valid mask. Validation: 10% of scenes split by orbit.
+
+**Models.** A U-Net (ResNet-34 encoder) and a SegFormer vision transformer (MiT-B2), both starting from ImageNet weights, trained 15 minutes each on one H100 at the same time (`services/ch4seg/modal_app.py`).
+
+**Test protocol** (same as the earlier SPECTRA study): the detection threshold and minimum plume size of every detector were chosen on 31 Mumbai scenes, then frozen and applied once to 27 Delhi NCR scenes (9 NASA plumes) and 4 Nagpur scenes (no NASA plumes). A plume is found when a detection overlaps NASA's outline.
+
+| detector | Delhi NCR: plumes found | Delhi NCR: false alarms | Nagpur: false alarms |
+|---|---|---|---|
+| NASA enhancement / uncertainty threshold | 1 / 9 | 8 | 6 |
+| Matched filter SNR (earlier SPECTRA study) | 2 / 9 | 29 | 0 |
+| Mag1c-SAS + LinkNet, pretrained, authors' default (Herec, Ruzicka et al. 2026) | 1 / 9 | 7 | 13 |
+| U-Net from the earlier study (trained on our matched filter) | 2 / 9 | 74 | 3 |
+| **U-Net trained on NASA plume masks** | **4 / 9** | 17 | 2 |
+| **SegFormer trained on NASA plume masks** | **5 / 9** | **7** | **0** |
+
+**Equal-plumes comparison on Delhi NCR** (false alarms each detector needs to find a given number of plumes): to find 5 plumes, SegFormer needs 6 false alarms, the U-Net 25, the matched filter 108 and the NASA threshold 380.
+
+**Honest limits.**
+- 9 test plumes is a small set: one plume more or less moves the rate by 11 points.
+- Clean pixels wrongly flagged on Delhi NCR: 0.16% for SegFormer against 0.03% for the matched filter. SegFormer raises fewer separate false alarms but draws them larger.
+- One training run per model (seed 0); no repeat seeds yet.
+- The models learn from NASA's enhancement product, so they can only run where NASA has published it, and they inherit its retrieval errors.
