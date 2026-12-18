@@ -166,7 +166,59 @@ def write_severity(scene_id: str) -> str:
     return _write_rgb(scene_id, "severity", rgb)
 
 
-VIRTUAL_LAYERS = {"quality": write_quality, "severity": write_severity}
+def _lake_rgb(scene_id: str, paint) -> np.ndarray:
+    """Colour only inside the lakes (water on >= 40% of clear dates); land stays transparent."""
+    from .. import answers
+    from ..science import temporal
+
+    stack = tuple(answers._s2_ids())
+    lakes = answers._lake_footprints(stack)
+    a = temporal.scene_arrays(scene_id)
+    from scipy import ndimage
+
+    inside = np.zeros(a["ndvi"].shape, bool)
+    for L in lakes:
+        inside |= L["mask"]
+    shore = inside & ~ndimage.binary_erosion(inside, iterations=1)
+    cloud = (a["q"] & (temporal.Q_CLOUD | temporal.Q_CIRRUS | temporal.Q_SHADOW)) > 0
+    rgb = np.zeros((*inside.shape, 3), np.uint8)
+    paint(rgb, a, inside & ~cloud & ~shore)  # the shore ring mixes bank and water: left as the photo
+    rgb[inside & cloud] = QUALITY_COLORS[1]  # cloud over a lake: shown as cloud, never scored
+    return rgb
+
+
+ALGAE_COLORS = [(-9, 0.0, (46, 125, 50)), (0.0, 0.1, (253, 216, 53)), (0.1, 0.2, (245, 124, 0)), (0.2, 9, (198, 40, 40))]
+
+
+def write_algae(scene_id: str) -> str:
+    """Algae classes (NDCI) on open water only: green low, yellow moderate, orange high, red bloom risk; weed shown as bright green."""
+    def paint(rgb, a, m):
+        weed = m & (a["ndvi"] > 0.3)
+        for lo, hi, c in ALGAE_COLORS:
+            rgb[m & ~weed & (a["ndci"] >= lo) & (a["ndci"] < hi)] = c
+        rgb[weed] = (118, 255, 3)
+    return _write_rgb(scene_id, "algae", _lake_rgb(scene_id, paint))
+
+
+def write_mud(scene_id: str) -> str:
+    """Muddiness (NDTI) on open water only: blue clear, tan slightly turbid, brown turbid."""
+    def paint(rgb, a, m):
+        w = m & (a["ndvi"] <= 0.3)
+        rgb[w & (a["ndti"] < 0)] = (2, 119, 189)
+        rgb[w & (a["ndti"] >= 0) & (a["ndti"] < 0.1)] = (215, 180, 120)
+        rgb[w & (a["ndti"] >= 0.1)] = (121, 85, 72)
+    return _write_rgb(scene_id, "mud", _lake_rgb(scene_id, paint))
+
+
+def write_weed(scene_id: str) -> str:
+    """Floating weed (green vegetation, NDVI > 0.3) inside the lake outlines; open water in blue."""
+    def paint(rgb, a, m):
+        rgb[m & (a["ndvi"] > 0.3)] = (118, 255, 3)
+        rgb[m & (a["ndvi"] <= 0.3)] = (2, 119, 189)
+    return _write_rgb(scene_id, "weed", _lake_rgb(scene_id, paint))
+
+
+VIRTUAL_LAYERS = {"quality": write_quality, "severity": write_severity, "algae": write_algae, "mud": write_mud, "weed": write_weed}
 
 _build_lock = __import__("threading").Lock()
 
@@ -192,10 +244,10 @@ def prebuild_all() -> None:
     for root in sorted(settings.scenes_dir.glob("*")):
         if not (root / "meta.json").exists():
             continue
-        for layer in ("quality", "severity"):
+        for layer in ("quality", "severity", "algae", "mud", "weed"):
             if layer == "quality" and not (root / "mask.npy").exists():
                 continue
-            if layer == "severity" and not (root / "scl.npy").exists():
+            if layer in ("severity", "algae", "mud", "weed") and not (root / "scl.npy").exists():
                 continue
             try:
                 ensure_layer(root.name, layer)

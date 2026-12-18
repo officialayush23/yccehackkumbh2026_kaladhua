@@ -1,15 +1,17 @@
-import { ActivityIcon, AudioWaveformIcon, BookOpenIcon, BotIcon, DatabaseIcon, FileTextIcon, LayersIcon, MicroscopeIcon, SparklesIcon } from "lucide-react"
+import { ActivityIcon, AudioWaveformIcon, BookOpenIcon, BotIcon, DatabaseIcon, DropletsIcon, FlameIcon, HouseIcon, LibraryIcon, MicroscopeIcon, SproutIcon } from "lucide-react"
 
 export const NAV = [
-  { id: "workspace", to: "/", end: true, label: "Analyst workspace", icon: SparklesIcon, group: "agent" },
+  { id: "home", to: "/", end: true, label: "Home: choose a sector", icon: HouseIcon, group: "agent" },
+  { id: "crops", to: "/sector/crops", label: "Crops", icon: SproutIcon, group: "agent" },
+  { id: "water", to: "/sector/water", label: "Water", icon: DropletsIcon, group: "agent" },
+  { id: "methane", to: "/sector/methane", label: "Methane", icon: FlameIcon, group: "agent" },
   { id: "explore", to: "/explore", label: "Spectral Microscope", icon: MicroscopeIcon, group: "analyse" },
-  { id: "missions", to: "/missions", label: "Missions", icon: LayersIcon, group: "analyse" },
-  { id: "investigate", to: "/investigate", label: "Investigation log", icon: BotIcon, group: "analyse" },
-  { id: "reports", to: "/reports", label: "District briefs", icon: FileTextIcon, group: "analyse" },
-  { id: "data", to: "/data", label: "Satellite data", icon: DatabaseIcon, group: "system" },
-  { id: "evaluation", to: "/evaluation", label: "Evaluation", icon: ActivityIcon, group: "system" },
+  { id: "investigate", to: "/investigate", label: "Background tasks log", icon: BotIcon, group: "analyse" },
+  { id: "sources", to: "/sources", label: "Where the data comes from", icon: LibraryIcon, group: "system" },
+  { id: "evaluation", to: "/evaluation", label: "Accuracy and baselines", icon: ActivityIcon, group: "system" },
   { id: "spectrum", to: "/spectrum", label: "Spectrum and bands", icon: AudioWaveformIcon, group: "system" },
-  { id: "methods", to: "/methods", label: "Methodology", icon: BookOpenIcon, group: "system" },
+  { id: "methods", to: "/methods", label: "Every formula and model", icon: BookOpenIcon, group: "system" },
+  { id: "data", to: "/data", label: "Satellite data on this machine", icon: DatabaseIcon, group: "system" },
 ] as const
 
 export const GROUP_COLOR: Record<string, string> = { analyse: "var(--m-agri)", agent: "var(--blue-2)", system: "var(--ws-sys)" }

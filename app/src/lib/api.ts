@@ -58,6 +58,35 @@ export type ChatAction =
   | { type: "fly_to"; lon: number; lat: number; zoom?: number }
   | { type: "pick"; lon: number; lat: number }
   | { type: "start_investigation"; task: string }
+export type Investigation = { id: string; task: string; status: string; mission: string | null; created_at: string; narrative: string | null; session_id?: string | null }
+export type SevCounts = { date: string; assessed_ha: number; healthy: number; watch: number; moderate: number; severe: number }
+export type CropsField = {
+  inside: boolean; message?: string; lon: number; lat: number; date: string; quality: string | null; status: string
+  ndvi: number | null; ndre: number | null; ndmi: number | null; z_ndre: number | null
+  temporal?: { dates_used: number; max_ndvi: number; amplitude: number; active_vegetation: boolean; verdict: string } | null
+  lead_time?: { spectral_onset: string | null; rgb_onset: string | null; days_earlier_than_rgb: number | null; note: string | null } | null
+  phenology: { green_up?: string | null; peak?: string; peak_ndvi?: number; harvest_or_drop?: string | null }
+  field?: { size_ha: number; assessed_ha: number; behind_ha: number; watch_ha: number; share_behind_pct: number | null }
+  likely_cause?: { hint: "water" | "chlorophyll" | "water-early" | "normal"; ndmi_vs_own_median: number; ndre_vs_own_median: number; note: string }
+  series: { date: string; ndvi: number | null; ndre: number | null; ndmi: number | null; quality: string | null; severity: string }[]
+}
+export type CropsAnswer = {
+  date: string; counts: SevCounts; stressed_ha: number; stressed_prev_ha: number | null; prev_date: string | null
+  direction: "rising" | "falling" | "steady" | null; trend: SevCounts[]; grid: string; method: string
+  visit_first: { sector: string; lon: number; lat: number; crop_ha: number; stressed_ha: number; stressed_pct: number }[]
+  field?: CropsField
+}
+export type LakeDate = { date: string; usable: boolean; open_water_ha?: number; weed_pct?: number; ndci_median?: number | null; ndti_median?: number | null }
+export type Lake = {
+  name: string; named: boolean; lon: number; lat: number; max_extent_ha: number; algae: string; first_date: string; priority: number
+  now: LakeDate & { weed_ha: number; algae_classes_pct: Record<string, number> }
+  open_water_change_pct: number | null; weed_change_pts: number; ndci_change: number | null; ndti_change: number | null; history: LakeDate[]
+}
+export type WaterAnswer = { date: string; lakes: Lake[]; method: string; limits: string }
+export type MethaneAnswer = {
+  evaluation: any; mapl: any; nagpur_emit_scenes: { scene_id: string; date: string; product: string }[]
+  sites: { name: string; kind: string; lon: number; lat: number; note: string }[]; what_it_can_say: string; what_it_cannot_say: string
+}
 export type ChatSummary = { id: string; title: string | null; context: Record<string, any>; updated_at: string; turns: number }
 export type SavedChat = { id: string; title: string | null; context: Record<string, any>; messages: { role: "user" | "agent"; text: string; intent?: string; router?: string; cards?: ChatCard[]; actions?: ChatAction[]; ms?: number }[] }
 export type ChatResponse = { session_id: string; intent: string; router: "llm" | "rules"; reply: string; cards: ChatCard[]; actions: ChatAction[]; context: Extract<ChatCard, { type: "context" }>; ms: number }
@@ -96,8 +125,11 @@ export const api = {
   ingest: (body: Record<string, unknown>) => j<IngestJob>("/api/ingest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   jobs: () => j<IngestJob[]>("/api/ingest"),
   disk: () => j<{ data_dir: string; used_mb: number; free_gb: number; scenes: number }>("/api/ingest/disk/usage"),
-  investigations: () => j<{ id: string; task: string; status: string; mission: string | null; created_at: string; narrative: string | null }[]>("/api/investigations"),
-  startInvestigation: (task: string, plan?: unknown) => j<{ id: string }>("/api/investigations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task, plan }) }),
+  investigations: (session_id?: string) => j<Investigation[]>(`/api/investigations${session_id ? `?session_id=${session_id}` : ""}`),
+  startInvestigation: (task: string, plan?: unknown, session_id?: string) => j<{ id: string }>("/api/investigations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task, plan, session_id }) }),
+  cropsAnswer: (scene_id: string, point?: [number, number]) => j<CropsAnswer>(`/api/answers/crops?scene_id=${scene_id}${point ? `&lon=${point[0]}&lat=${point[1]}` : ""}`),
+  waterAnswer: (scene_id: string) => j<WaterAnswer>(`/api/answers/water?scene_id=${scene_id}`),
+  methaneAnswer: () => j<MethaneAnswer>("/api/answers/methane"),
   approve: (id: string, ok: boolean) => j<{ ok: boolean }>(`/api/investigations/${id}/approve?approved=${ok}`, { method: "POST" }),
   evaluation: () => j<Record<string, any>>("/api/eval"),
   methaneEvaluation: () => j<Record<string, any>>("/api/eval/methane"),

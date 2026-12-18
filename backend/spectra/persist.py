@@ -53,9 +53,9 @@ def upsert_scene(meta) -> None:
 
 
 @_safe
-def create_investigation(inv_id: str, task: str) -> None:
+def create_investigation(inv_id: str, task: str, session_id: str | None = None) -> None:
     with _conn() as c:
-        c.execute("insert into public.investigations (id, task, status) values (%s,%s,'planning')", (inv_id, task))
+        c.execute("insert into public.investigations (id, task, status, session_id) values (%s,%s,'planning',%s)", (inv_id, task, session_id))
 
 
 @_safe
@@ -105,15 +105,16 @@ def save_report(inv_id: str, facts: dict, narrative: str, district: str | None, 
         )
 
 
-def recent_investigations(limit: int = 20) -> list[dict]:
+def recent_investigations(limit: int = 20, session_id: str | None = None) -> list[dict]:
     if not enabled():
         return []
     try:
         with _conn() as c:
             cur = c.execute(
-                """select i.id, i.task, i.status, i.mission, i.created_at, r.narrative
+                """select i.id, i.task, i.status, i.mission, i.created_at, i.session_id, r.narrative
                    from public.investigations i left join public.reports r on r.investigation_id = i.id
-                   order by i.created_at desc limit %s""", (limit,))
+                   where (%s::uuid is null or i.session_id = %s::uuid)
+                   order by i.created_at desc limit %s""", (session_id, session_id, limit))
             cols = [d.name for d in cur.description]
             return [dict(zip(cols, row)) for row in cur.fetchall()]
     except Exception as e:

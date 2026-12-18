@@ -1,7 +1,7 @@
 import * as React from "react"
 import { motion, useReducedMotion } from "motion/react"
 import { Link, NavLink, useLocation } from "react-router-dom"
-import { MoonIcon, OrbitIcon, RefreshCwIcon, SunIcon } from "lucide-react"
+import { LogOutIcon, MoonIcon, OrbitIcon, RefreshCwIcon, SunIcon } from "lucide-react"
 
 import { PageTransition } from "@/components/motion/page-transition"
 import { SPRING } from "@/components/motion/tokens"
@@ -9,6 +9,7 @@ import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useAuth } from "@/lib/auth"
 import { GROUP_COLOR, NAV } from "@/lib/nav"
 import { sceneLabel, useScenes } from "@/lib/scenes"
 
@@ -65,7 +66,7 @@ function Rail() {
 
 function ServerStatus() {
   const { online } = useScenes()
-  const label = online === null ? "Connecting" : online ? "Local engine running" : "Engine offline"
+  const label = online === null ? "Connecting to engine" : online ? "Engine running" : "Engine offline: run scripts\\start-spectra.ps1"
   const color = online === null ? "var(--nc-dot)" : online ? "var(--pass-dot)" : "var(--fail-dot)"
   return (
     <span className="flex h-10 items-center gap-2 rounded-full bg-card px-4 text-[13px] text-ink-2">
@@ -74,8 +75,21 @@ function ServerStatus() {
   )
 }
 
+function UserMenu() {
+  const { user, signOut } = useAuth()
+  if (!user) return null
+  return (
+    <Button variant="outline" onClick={() => signOut()} title={`Signed in as ${user.email}`}>
+      <LogOutIcon />{(user.user_metadata?.name as string) || user.email?.split("@")[0]}
+    </Button>
+  )
+}
+
 function TopBar() {
   const { scenes, sceneId, setSceneId, refresh } = useScenes()
+  const loc = useLocation()
+  // sessions and sectors pick their own dates; the global scene picker is for the evidence pages
+  const showPicker = !["/", "/sources"].includes(loc.pathname) && !loc.pathname.startsWith("/sector") && !loc.pathname.startsWith("/session")
   return (
     <header className="sticky top-0 z-30 flex h-[76px] shrink-0 items-center gap-3 bg-background/85 px-(--space-content-x) backdrop-blur-md">
       <div className="flex flex-col">
@@ -83,14 +97,19 @@ function TopBar() {
         <span className="text-[11.5px] text-ink-3">Orbital Planet Health Monitor · SDG-01</span>
       </div>
       <div className="ml-auto flex items-center gap-2">
-        <NativeSelect aria-label="Scene" value={sceneId ?? ""} onChange={(e) => setSceneId(e.target.value)} className="w-[300px]">
-          {scenes.length === 0 ? <NativeSelectOption value="">No scenes yet: open Satellite data</NativeSelectOption> : null}
-          {scenes.map((s) => (
-            <NativeSelectOption key={s.scene_id} value={s.scene_id}>{sceneLabel(s)} · {s.granule_id.slice(0, 26)}</NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <Button variant="outline" size="icon" aria-label="Refresh scenes" onClick={() => refresh()}><RefreshCwIcon /></Button>
+        {showPicker ? (
+          <>
+            <NativeSelect aria-label="Scene" value={sceneId ?? ""} onChange={(e) => setSceneId(e.target.value)} className="w-[300px]">
+              {scenes.length === 0 ? <NativeSelectOption value="">No scenes yet: open Satellite data</NativeSelectOption> : null}
+              {scenes.map((s) => (
+                <NativeSelectOption key={s.scene_id} value={s.scene_id}>{sceneLabel(s)} · {s.granule_id.slice(0, 26)}</NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <Button variant="outline" size="icon" aria-label="Refresh scenes" onClick={() => refresh()}><RefreshCwIcon /></Button>
+          </>
+        ) : null}
         <ServerStatus />
+        <UserMenu />
         <ThemeToggle />
       </div>
     </header>

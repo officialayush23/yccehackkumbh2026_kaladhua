@@ -71,7 +71,7 @@ const near = (wl: number[], y: (number | null)[], target: number) => {
 }
 const pc = (v?: number) => (v == null ? "–" : `${Math.round(v * 100)}%`)
 
-function ReadCurve({ px }: { px: PixelResponse }) {
+export function ReadCurve({ px }: { px: PixelResponse }) {
   const wl = px.wavelengths, y = px.values
   const red = near(wl, y, 665), nir = near(wl, y, 865) ?? near(wl, y, 842), sw = near(wl, y, 1610)
   const top = px.reference_match?.[0]?.reference.replace("_", " ")

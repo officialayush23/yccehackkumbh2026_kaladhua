@@ -56,7 +56,7 @@ const CLASS_TEXT: Record<string, string> = {
 
 function cssPct(n?: number) { return `${Math.min(100, Math.max(0, n ?? 0))}%` }
 
-function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onScene: (id: string) => void; onFly: (lon: number, lat: number) => void; onOpenBrief: (b: Brief) => void }) {
+export function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onScene: (id: string) => void; onFly: (lon: number, lat: number) => void; onOpenBrief: (b: Brief) => void }) {
   if (c.type === "context") {
     return (
       <div className="flex flex-col gap-2 rounded-2xl bg-(--soft) p-3">
@@ -154,7 +154,7 @@ function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onScene: (i
   return null
 }
 
-function RunView({ id, onBrief }: { id: string; onBrief: () => void }) {
+export function RunView({ id, onBrief }: { id: string; onBrief: () => void }) {
   const [steps, setSteps] = React.useState<Step[]>([])
   const [plan, setPlan] = React.useState<any>()
   const [done, setDone] = React.useState(false)
@@ -203,7 +203,7 @@ function RunView({ id, onBrief }: { id: string; onBrief: () => void }) {
   )
 }
 
-function Inspector({ px, series, brief, tab, setTab, onFly, onClose }: {
+export function Inspector({ px, series, brief, tab, setTab, onFly, onClose }: {
   px?: PixelResponse; series?: SeriesResponse; brief?: Brief; tab: "pixel" | "brief"; setTab: (t: "pixel" | "brief") => void
   onFly: (lon: number, lat: number) => void; onClose: () => void
 }) {

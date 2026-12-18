@@ -51,8 +51,9 @@ investigate (a multi-step analysis the user wants run end to end), scenes (which
 Messages may be in English, Hindi, Marathi or Hinglish. date must be YYYY-MM-DD or null. lon is east-west (India 68-98),
 lat is north-south (India 6-37). Never invent numbers."""
 
-PHRASE_SYSTEM = """You are SPECTRA's analyst. Explain the FACTS to a district officer in 2-4 short sentences:
-what was found, what it means on the ground, what to do next. Use ONLY numbers that appear in FACTS.
+PHRASE_SYSTEM = """You are SPECTRA's analyst. Explain the FACTS to the person described in WHO IS ASKING, in 2-4 short sentences
+and in their terms (a farmer cares about their field, an officer about hectares and where to go, a lakes cell about which lake
+to act on, a student about why it works): what was found, what it means on the ground, what to do next. Use ONLY numbers that appear in FACTS.
 Say "satellite-indicated", never "confirmed". No markdown headings, no lists."""
 
 SESSIONS: dict[str, dict] = {}
@@ -152,7 +153,7 @@ def _s2() -> list:
 
 
 def _ctx_summary(ctx: dict) -> dict:
-    return {k: ctx.get(k) for k in ("area", "scene_id", "date", "mission", "goal")}
+    return {k: ctx.get(k) for k in ("area", "scene_id", "date", "mission", "goal", "sector", "persona", "point")}
 
 
 def _pick_scene(ctx: dict, date: str | None) -> str | None:
@@ -231,6 +232,13 @@ def _methane_card() -> dict:
 def _template(intent: str, facts: dict, ctx: dict) -> str:
     c = facts.get("cards", [])
     first = c[0] if c else {}
+    if intent == "greet" and ctx.get("persona"):
+        who, goal, sector = ctx["persona"], ctx.get("goal"), ctx.get("sector") or "your sector"
+        tip = {"crops": "Click your field on the map, or ask how the crops are doing.",
+               "water": "Pick a lake from the list or the map, or ask which lake needs action first.",
+               "methane": "Ask what the methane check can see, or how reliable it is."}.get(sector, "")
+        return (f"Namaste. I'll answer as for a {who.lower()}" + (f", with your goal: \"{goal}\"" if goal else "") +
+                f". Everything I say comes from the satellite data on the screen, and I'll show you where. {tip}")
     if intent == "greet":
         return ("I'm SPECTRA's analyst. Tell me the area and what you care about (crops, water or methane), and I'll pull the "
                 "satellite dates, check clouds, map stressed fields and write a district brief. Every number comes from the data.")
@@ -285,7 +293,7 @@ def _phrase(intent: str, msg: str, facts: dict, ctx: dict) -> str:
         slim = json.dumps(facts, default=str)[:6000]
         r = c.chat.completions.create(model=settings.llm_model, temperature=0.2, max_tokens=300,
                                       messages=[{"role": "system", "content": PHRASE_SYSTEM},
-                                                {"role": "user", "content": f"QUESTION: {msg}\nFACTS: {slim}"}],
+                                                {"role": "user", "content": f"WHO IS ASKING: {ctx.get('persona') or 'district officer'} (sector: {ctx.get('sector') or 'all'}; goal: {ctx.get('goal') or 'not given'})\nQUESTION: {msg}\nFACTS: {slim}"}],
                                       extra_body={"reasoning_effort": "low"})
         txt = re.sub(r"<think>.*?</think>", "", r.choices[0].message.content or "", flags=re.S).strip()
         return txt or _template(intent, facts, ctx)
@@ -324,10 +332,12 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
         if restored:
             SESSIONS[sid] = restored
     ctx = SESSIONS.setdefault(sid, {"area": "Nagpur", "mission": None, "scene_id": None, "goal": None, "history": []})
-    if ui_ctx:  # the map's current scene is part of the context
-        for k in ("scene_id", "mission"):
+    if ui_ctx:  # the map's current scene and the person's role are part of the context
+        for k in ("scene_id", "mission", "sector", "persona", "goal", "point"):
             if ui_ctx.get(k):
                 ctx[k] = ui_ctx[k]
+        if ui_ctx.get("sector") and not ui_ctx.get("mission"):
+            ctx["mission"] = {"crops": "agriculture", "water": "water", "methane": "methane"}.get(ui_ctx["sector"], ctx.get("mission"))
     r = _route_llm(message, ctx)
     router = "llm" if r else "rules"
     r = r or _route_rules(message)

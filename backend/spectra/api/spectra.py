@@ -33,7 +33,7 @@ def list_scenes():
 def _with_virtual(d: dict) -> dict:
     """Quality and crop-severity overlays exist for every Sentinel-2 date; tiles build them on first use."""
     if d.get("instrument") == "Sentinel-2" and isinstance(d.get("layers"), list):
-        d["layers"] = list(d["layers"]) + [x for x in ("quality", "severity") if x not in d["layers"]]
+        d["layers"] = list(d["layers"]) + [x for x in ("quality", "severity", "algae", "mud", "weed") if x not in d["layers"]]
     elif isinstance(d.get("layers"), list) and "quality" not in d["layers"]:
         d["layers"] = list(d["layers"]) + ["quality"]
     return d
@@ -175,6 +175,32 @@ class ChatIn(BaseModel):
 def chat_turn(body: ChatIn):
     """Agent-first workspace: route → compute with tools → explain. Numbers come only from tools."""
     return jsonable(chat.handle(body.session_id, body.message, body.context, body.silent))
+
+
+@router.get("/answers/crops")
+def answers_crops(scene_id: str, lon: float | None = None, lat: float | None = None):
+    """Crops: the area picture (officers, departments) and, with a point, one field (farmers)."""
+    from .. import answers
+
+    out = answers.crops_area(scene_id)
+    if lon is not None and lat is not None:
+        out["field"] = answers.crops_field(lon, lat, scene_id)
+    return jsonable(out)
+
+
+@router.get("/answers/water")
+def answers_water(scene_id: str):
+    """Water: every lake ranked by algae and weed, with change since the first date."""
+    from .. import answers
+
+    return jsonable(answers.water(scene_id))
+
+
+@router.get("/answers/methane")
+def answers_methane():
+    from .. import answers
+
+    return jsonable(answers.methane())
 
 
 @router.get("/chats")

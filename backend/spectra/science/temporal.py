@@ -52,6 +52,7 @@ def indices_from(cube_or_spec, wl) -> dict:
         "ndci": _nd(g["re705"], g["red"]),
         "mndwi": _nd(g["green"], g["swir1"]),
         "vari": vari,
+        "ndti": _nd(g["red"], g["green"]),  # turbidity: muddy water reflects more red than green
     }
 
 

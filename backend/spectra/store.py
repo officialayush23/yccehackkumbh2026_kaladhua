@@ -45,7 +45,15 @@ class SceneMeta:
 
     @classmethod
     def load(cls, path: Path) -> "SceneMeta":
-        return cls(**json.loads(path.read_text()))
+        m = cls(**json.loads(path.read_text()))
+        if not m.acquired:  # older EMIT metadata: the date is in the granule id
+            import re
+
+            t = re.search(r"_(\d{8}T\d{6})(?:_|$)", m.granule_id or m.scene_id)
+            if t:
+                s = t.group(1)
+                m.acquired = f"{s[:4]}-{s[4:6]}-{s[6:8]}T{s[9:11]}:{s[11:13]}:{s[13:15]}Z"
+        return m
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps(self.__dict__, indent=1))

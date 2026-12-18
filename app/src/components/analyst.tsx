@@ -1,0 +1,134 @@
+import * as React from "react"
+import { ArrowUpIcon, GripHorizontalIcon, MinusIcon, SparklesIcon } from "lucide-react"
+import { api, type Brief, type ChatAction, type ChatCard, type ChatResponse } from "@/lib/api"
+import { sessionMessages } from "@/lib/sessions"
+import { CardView, RunView } from "@/pages/workspace"
+
+type Msg = { role: "user" | "agent"; text: string; cards?: ChatCard[]; intent?: string; router?: string; ms?: number; runId?: string }
+
+type Props = {
+  sessionId: string
+  context: { scene_id?: string; sector: string; persona: string; goal?: string | null; point?: [number, number] }
+  asks: string[]
+  /** map actions from a reply: change date or layer, fly, pick a pixel */
+  onActions: (r: ChatResponse) => void
+  onScene: (id: string) => void
+  onFly: (lon: number, lat: number) => void
+  onOpenBrief: (b: Brief) => void
+  /** a background task was started from the chat */
+  onTask: (id: string) => void
+}
+
+const STORE = "spectra.analyst.box"
+
+/**
+ * The analyst floats above every screen of a session: drag it by its bar, resize it from the corner, fold it to a pill.
+ * Investigations it starts run as background tasks, so the person keeps working while they run.
+ */
+export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, onFly, onOpenBrief, onTask }: Props) {
+  const [open, setOpen] = React.useState(true)
+  const [box, setBox] = React.useState(() => {
+    try { return JSON.parse(localStorage.getItem(STORE) ?? "") as { x: number; y: number; w: number; h: number } } catch { /* first time */ }
+    return { x: window.innerWidth - 424, y: Math.max(90, window.innerHeight - 560), w: 400, h: 480 }
+  })
+  const [msgs, setMsgs] = React.useState<Msg[]>([])
+  const [input, setInput] = React.useState("")
+  const [busy, setBusy] = React.useState(false)
+  const list = React.useRef<HTMLDivElement>(null)
+  const panel = React.useRef<HTMLDivElement>(null)
+  const ctxRef = React.useRef(context); ctxRef.current = context
+
+  React.useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(box)) } catch { /* storage off */ } }, [box])
+  React.useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }) }, [msgs, open])
+
+  // this session's conversation, from Supabase; a new session gets a greeting shaped by the role
+  const loaded = React.useRef<string | undefined>(undefined)
+  React.useEffect(() => {
+    if (loaded.current === sessionId) return
+    loaded.current = sessionId
+    setMsgs([])
+    sessionMessages(sessionId).then((m) => {
+      if (m.length) setMsgs(m.map((x) => ({ role: x.role, text: x.text, cards: x.cards ?? undefined, intent: x.intent, router: x.router, ms: x.ms })))
+      else send("hi", true)
+    }).catch(() => send("hi", true))
+  }, [sessionId])
+
+  // remember the panel size when the person resizes it from the corner
+  React.useEffect(() => {
+    const el = panel.current
+    if (!el || !open) return
+    const ro = new ResizeObserver(() => setBox((b) => (Math.abs(b.w - el.offsetWidth) > 2 || Math.abs(b.h - el.offsetHeight) > 2 ? { ...b, w: el.offsetWidth, h: el.offsetHeight } : b)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [open])
+
+  function drag(e: React.PointerEvent) {
+    const sx = e.clientX, sy = e.clientY, start = box
+    const move = (ev: PointerEvent) => setBox({ ...start,
+      x: Math.min(window.innerWidth - 120, Math.max(0, start.x + ev.clientX - sx)),
+      y: Math.min(window.innerHeight - 60, Math.max(0, start.y + ev.clientY - sy)) })
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up) }
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up)
+  }
+
+  async function send(text: string, silent = false) {
+    if (!text.trim() || busy) return
+    setBusy(true)
+    if (!silent) setMsgs((m) => [...m, { role: "user", text }])
+    setInput("")
+    try {
+      const c = ctxRef.current
+      const r = await api.chat(text, sessionId, { ...c }, silent)
+      const run = r.actions.find((a) => a.type === "start_investigation") as Extract<ChatAction, { type: "start_investigation" }> | undefined
+      let runId: string | undefined
+      if (run) { runId = (await api.startInvestigation(run.task, undefined, sessionId)).id; onTask(runId) }
+      setMsgs((m) => [...m, { role: "agent", text: r.reply, cards: r.cards, intent: r.intent, router: r.router, ms: r.ms, runId }])
+      onActions(r)
+    } catch (e: any) {
+      setMsgs((m) => [...m, { role: "agent", text: `The engine did not answer (${e.message}). Check that the engine is running; the map and answers keep working from what is loaded.` }])
+    } finally { setBusy(false) }
+  }
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="fixed right-6 bottom-6 z-40 flex h-12 items-center gap-2 rounded-full bg-foreground px-5 text-[14px] text-background shadow-lg">
+        <SparklesIcon className="size-4" />Ask the analyst{busy ? " · thinking…" : ""}
+      </button>
+    )
+  }
+
+  return (
+    <div ref={panel} className="fixed z-40 flex min-h-[320px] min-w-[340px] flex-col overflow-hidden rounded-(--radius-card) border border-line bg-card shadow-2xl"
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h, resize: "both", maxWidth: "90vw", maxHeight: "90vh" }}>
+      <div onPointerDown={drag} className="flex cursor-grab items-center gap-2 border-b border-line px-3 py-2.5 select-none active:cursor-grabbing">
+        <span className="flex size-7 items-center justify-center rounded-full bg-foreground text-background"><SparklesIcon className="size-3.5" /></span>
+        <div className="flex min-w-0 flex-col">
+          <span className="text-[13.5px] font-semibold">SPECTRA analyst</span>
+          <span className="truncate text-[11px] text-ink-3">Plans with DeepSeek · every number from the engine · saved to this session</span>
+        </div>
+        <GripHorizontalIcon className="ml-auto size-4 text-ink-3" />
+        <button onPointerDown={(e) => e.stopPropagation()} onClick={() => setOpen(false)} aria-label="Fold the analyst" className="flex size-7 items-center justify-center rounded-full hover:bg-(--soft)"><MinusIcon className="size-4" /></button>
+      </div>
+      <div ref={list} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
+        {msgs.map((m, i) => (
+          <div key={i} className={`flex flex-col gap-2 ${m.role === "user" ? "items-end" : "items-start"}`}>
+            <div className={`max-w-[94%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed ${m.role === "user" ? "bg-foreground text-background" : "bg-(--soft)"}`}>{m.text}</div>
+            {m.cards?.filter((c) => c.type !== "context").map((c, j) => <div key={j} className="w-full"><CardView c={c} onScene={onScene} onFly={onFly} onOpenBrief={onOpenBrief} /></div>)}
+            {m.runId ? <div className="w-full"><RunView id={m.runId} onBrief={() => {}} /></div> : null}
+            {m.role === "agent" && m.intent ? <span className="text-[10.5px] text-ink-3">{m.intent} · {m.router === "llm" ? "DeepSeek router" : "rule router"}{m.ms ? ` · ${(m.ms / 1000).toFixed(1)} s` : ""}</span> : null}
+          </div>
+        ))}
+        {busy ? <span className="text-[12px] text-ink-3">Working on it…</span> : null}
+      </div>
+      <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
+        {asks.map((s) => <button key={s} onClick={() => send(s)} className="h-7 shrink-0 rounded-full bg-(--soft) px-3 text-[12px] text-ink-2 hover:text-foreground">{s}</button>)}
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); send(input) }} className="flex items-end gap-2 border-t border-line p-2.5">
+        <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} placeholder="Ask in English, Hindi or Marathi…"
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input) } }}
+          className="min-h-[44px] flex-1 resize-none rounded-2xl bg-(--soft) px-3 py-2 text-[13.5px] outline-none" />
+        <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="flex size-10 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-40"><ArrowUpIcon className="size-4" /></button>
+      </form>
+    </div>
+  )
+}

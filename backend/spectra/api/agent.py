@@ -34,6 +34,7 @@ class TaskIn(BaseModel):
     task: str
     plan: dict | None = None
     approved: bool = False
+    session_id: str | None = None  # the session that started it: its task tray lists it
 
 
 def _run(inv_id: str, payload, loop: asyncio.AbstractEventLoop):
@@ -74,7 +75,7 @@ async def create(t: TaskIn):
     state = {"investigation_id": inv_id, "task": t.task, "approved": t.approved}
     if t.plan:
         state["plan"] = t.plan
-    persist.create_investigation(inv_id, t.task)
+    persist.create_investigation(inv_id, t.task, t.session_id)
     threading.Thread(target=_run, args=(inv_id, state, asyncio.get_running_loop()), daemon=True).start()
     return {"id": inv_id}
 
@@ -104,8 +105,8 @@ async def events(inv_id: str):
 
 
 @router.get("")
-def recent():
-    return persist.recent_investigations()
+def recent(session_id: str | None = None):
+    return persist.recent_investigations(session_id=session_id)
 
 
 @router.get("/{inv_id}/report.md")
