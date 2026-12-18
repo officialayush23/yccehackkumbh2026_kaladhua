@@ -7,8 +7,9 @@ so the API and dashboard need no change. Rules below are fixed before evaluation
   spectral_fit check  = CH4 fit t >= 3 and fitted enhancement > 0 (our vetting layer), on the plume core
                         (vet.mapl_core) when the detect step wrote one, else on the whole plume (vet.mapl)
   second opinions     = Mag1c-SAS + LinkNet p > 0.3 overlaps (within 2 px); our matched filter overlaps
-  confirmed           = clear scene, not cloud, not water, and at least one of spectral_fit, linknet_agrees,
-                        matched_filter_agrees. Vetting is a check, not a filter: every MAPL plume becomes a record.
+  confirmed           = clear scene, not cloud, not water, and spectral_fit passes. LinkNet and matched-filter
+                        agreement are shown as supporting checks only. Vetting is a check, not a filter: every
+                        MAPL plume becomes a record ("candidate" when the spectrum does not confirm it).
 
 Inputs are validated first: the detector file must sit on exactly the feature file's grid (same shape and
 transform), otherwise InputError. Outputs are written atomically; no timestamps inside records.
@@ -148,7 +149,9 @@ def build_scene(feat_npz: Path, pre_dir: Path, out_dir: Path, nasa_meta: dict | 
             {"name": "linknet_agrees", "passed": bool((ln_near & m).any()), "rule": f"Mag1c-SAS + LinkNet p > {LINKNET_P} nearby"},
             {"name": "matched_filter_agrees", "passed": bool((mf_near & m).any()), "rule": f"matched filter > {baseline_sigma} sigma nearby"},
         ]
-        confirmed = all(c["passed"] for c in checks[:3]) and any(c["passed"] for c in checks[3:])
+        # confirmed needs the plume's own spectrum to show methane absorption; the second opinions are shown
+        # but not enough on their own (on Mumbai the matched filter sat next to almost every MAPL plume).
+        confirmed = all(c["passed"] for c in checks[:4])
         mx = float(np.nanmax(np.where(m, mapl_ppm, -np.inf)))
         mx_r = _num(mx, 1)
         rec = {

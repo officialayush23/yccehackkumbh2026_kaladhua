@@ -104,9 +104,11 @@ def main():
                 methods["MAPL-EMIT v4 (frozen)"] = (ml, mids)
                 vm = info["vet"]["mapl"]
                 methods["MAPL-EMIT v4 + spectral vetting (ours)"] = keep_ids(ml, mids, lambda i: vet_ok(vm.get(str(i))))
-                if "mapl_core" in info["vet"]:
-                    vc = info["vet"]["mapl_core"]
-                    methods["MAPL-EMIT v4 + core spectral vetting (ours)"] = keep_ids(ml, mids, lambda i: vet_ok(vc.get(str(i))))
+                if "mapl_core" in info["vet"] or not mids:   # no MAPL plumes -> nothing to vet
+                    vc = info["vet"].get("mapl_core", {})
+                    for tv in (2.0, 3.0):
+                        ok_ = lambda i, tv=tv: (v := vc.get(str(i))) is not None and v["t"] >= tv and v["fit_ppm_m"] > 0
+                        methods[f"MAPL-EMIT v4 + core spectral vetting t>={tv:g} (ours)"] = keep_ids(ml, mids, ok_)
                 for th in ("0.16", "0.3", "0.5"):
                     ll = np.where(foot, pz[f"linknet_labels_{th}"], 0)
                     lids = [int(i) for i in np.unique(ll[ll > 0])]

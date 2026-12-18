@@ -16,6 +16,9 @@ export const CHECK_LABEL: Record<string, string> = {
   signal_strength: "Signal stands well above the noise",
   size: "Large enough to be a real plume",
   two_detectors_agree: "Two independent detectors agree",
+  spectral_fit: "Light spectrum shows methane absorption",
+  linknet_agrees: "Second model (LinkNet) also flags it",
+  matched_filter_agrees: "Physics matched filter also flags it",
 }
 export const checkLabel = (name: string) => CHECK_LABEL[name] ?? name.replaceAll("_", " ")
 
@@ -125,7 +128,9 @@ export function MethaneRecordCard({ record: r, region }: { record: Ch4Record; re
       <CardContent className="flex flex-col gap-4">
         <p className="text-[13px] text-ink-2">
           {r.status === "confirmed"
-            ? "Every check below passed, so this is reported as a confirmed methane plume."
+            ? (r.reasons.length
+                ? `The required checks passed, so this is reported as a confirmed methane plume. Not every supporting check agreed: ${r.reasons.map(checkLabel).join("; ")}.`
+                : "Every check below passed, so this is reported as a confirmed methane plume.")
             : `This is a candidate, not a confirmed plume, because ${r.reasons.length === 1 ? "this check" : "these checks"} failed: ${r.reasons.map(checkLabel).join("; ")}.`}
         </p>
 

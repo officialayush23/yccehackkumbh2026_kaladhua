@@ -41,8 +41,8 @@ def assert_schema(rec: dict, g: str):
     for c in rec["checks"]:
         assert isinstance(c["passed"], bool) and isinstance(c["rule"], str) and c["rule"]
     assert rec["reasons"] == [c["name"] for c in rec["checks"] if not c["passed"]]
-    base_ok = all(c["passed"] for c in rec["checks"][:3])
-    assert (rec["status"] == "confirmed") == (base_ok and any(c["passed"] for c in rec["checks"][3:]))
+    # confirmed = clear scene, not cloud, not water and the plume's own spectrum shows methane
+    assert (rec["status"] == "confirmed") == all(c["passed"] for c in rec["checks"][:4])
     assert rec["reference"]["source"] == "NASA EMIT L2B CH4PLM v002"
     assert isinstance(rec["reference"]["overlaps_nasa_plume"], bool)
     prov = rec["provenance"]
@@ -149,7 +149,7 @@ def test_nan_fit_gives_null_not_nan(tmp_path):
     ch4_records_pre.build_scene(f, pre, tmp_path / "out", None)
     (r,) = json.loads((tmp_path / "out" / f"{SG}.records.json").read_text())
     assert r["score"] is None and "spectral_fit" in r["reasons"]
-    assert r["status"] == "confirmed"   # LinkNet and the matched filter still agree: vetting is a check, not a filter
+    assert r["status"] == "candidate"   # no usable spectral fit: kept as a record, never confirmed
 
 
 def test_plume_with_no_supporting_check_is_kept_as_candidate(tmp_path):
