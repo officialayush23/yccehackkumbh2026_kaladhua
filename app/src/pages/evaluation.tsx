@@ -120,26 +120,70 @@ function Baselines({ r, m, cons }: { r: any; m: any; cons: any }) {
 }
 
 function Models({ d }: { d: any }) {
-  const rt = d?.retrievals, mm = d?.methane_model
+  const rt = d?.retrievals, md = d?.methane_detectors
+  const s2 = rt?.prosail_training?.sentinel2?.per_variable, em = rt?.prosail_training?.emit?.per_variable
+  const ct = rt?.prosail_apply?.confounder_totals_all_dates as Record<string, any> | undefined
+  const lakes = rt?.mdn_apply?.lake_temporal_stability as Record<string, any> | undefined
+  const r2 = (x?: any) => (x?.r2 == null ? "–" : x.r2.toFixed(2))
+  const pick = (k: string) => (ct ? Object.entries(ct).find(([n]) => n.startsWith(k))?.[1] : undefined)
+  const prec = (x?: any) => (x?.precision == null ? "–" : `${(x.precision * 100).toFixed(1)}%`)
+  const det = (x?: any) => (x ? `${x.hit}/${x.plumes} found, ${x.fa} false alarms` : "–")
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-[17px]">Why indices first, and where trained models come in</CardTitle>
+        <CardTitle className="text-[17px]">Why indices first, and what the trained models add</CardTitle>
         <CardDescription>
           An index such as NDRE or NDCI measures a known absorption feature directly and needs no training labels, so it cannot overfit. No field labels for crop stress or lake chlorophyll exist for Nagpur.
-          But an index is relative. The models below give physical quantities, each compared with the index it replaces.
+          But an index is relative. Each model below is compared with the index or detector it would replace, on the same pixels.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2 text-[13px]">
-        <div className="rounded-xl bg-(--soft) p-3"><b>Crops: chlorophyll, leaf water and leaf area (PROSAIL hybrid retrieval).</b> A regressor trained on spectra simulated by the PROSPECT-D + 4SAIL radiative-transfer model, the approach of ESA's Sentinel-2 biophysical processor. Labels come from physics, not from fields we do not have. {rt ? <span className="text-ink-2">Results: see below.</span> : <span className="text-ink-3">Not run on this machine yet.</span>}</div>
-        <div className="rounded-xl bg-(--soft) p-3"><b>Lakes: chlorophyll-a in mg/m³ (MDN, Pahlevan et al. 2020).</b> A mixture density network pretrained on worldwide in-situ samples. Not validated locally: no Nagpur lake samples. {rt?.mdn ? null : <span className="text-ink-3">Not run on this machine yet.</span>}</div>
-        <div className="rounded-xl bg-(--soft) p-3"><b>Methane: a plume segmentation model trained on NASA's human-reviewed EMIT plume masks</b>, tested on regions it never saw, against the matched filter. {mm ? null : <span className="text-ink-3">Results not on this machine yet.</span>}</div>
-        {rt || mm ? <pre className="max-h-[260px] overflow-auto rounded-xl bg-(--soft) p-3 text-[11.5px]">{JSON.stringify({ retrievals: rt?.summary ?? rt, methane_model: mm?.summary ?? mm }, null, 1)}</pre> : null}
+      <CardContent className="flex flex-col gap-4 text-[13px]">
+        <div className="flex flex-col gap-2">
+          <b>Crops: leaf chlorophyll, leaf water and leaf area from a PROSAIL hybrid retrieval</b>
+          <span className="text-ink-2">A neural-network ensemble trained on 40,000 canopy spectra simulated by the PROSPECT-D + 4SAIL radiative-transfer model, the approach of ESA's Sentinel-2 biophysical processor. The physics provides the labels.</span>
+          {s2 ? (
+            <table className="w-full tabular-nums">
+              <thead><tr className="text-left text-ink-3"><th className="py-1 font-normal">held-out simulations, R²</th><th className="font-normal">model, Sentinel-2</th><th className="font-normal">model, EMIT</th><th className="font-normal">NDRE straight-line fit</th></tr></thead>
+              <tbody>{(["cab", "ccc", "cw"] as const).map((k) => (
+                <tr key={k} className="border-t border-line"><td className="py-1">{({ cab: "leaf chlorophyll", ccc: "canopy chlorophyll", cw: "leaf water" } as any)[k]}</td><td className="font-semibold">{r2(s2[k]?.model)}</td><td className="font-semibold">{r2(em?.[k]?.model)}</td><td>{r2(s2[k]?.ndre_linear_baseline)}</td></tr>
+              ))}</tbody>
+            </table>
+          ) : <span className="text-ink-3">Not run on this machine yet.</span>}
+          {ct ? (
+            <span className="text-ink-2">On real Nagpur fields it does <b>not</b> cut false alarms: share of flagged pixels that are cropland is {prec(pick("index + masks + multi-date"))} for the index pipeline against {prec(pick("model CCC p10 + masks + multi-date"))} for the model. So alerts stay on the index; the model adds chlorophyll in µg/cm², leaf water and leaf area. Simulations are not field measurements.</span>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-2">
+          <b>Lakes: chlorophyll-a in mg/m³ (MDN, Pahlevan et al. 2020), pretrained, not validated locally</b>
+          {lakes ? (
+            <table className="w-full tabular-nums">
+              <thead><tr className="text-left text-ink-3"><th className="py-1 font-normal">lake</th><th className="font-normal">median chl-a over 13 dates</th><th className="font-normal">range</th><th className="font-normal">moves with NDCI across dates (Spearman)</th></tr></thead>
+              <tbody>{Object.entries(lakes).map(([n, v]) => (
+                <tr key={n} className="border-t border-line"><td className="py-1">{n}</td><td className="font-semibold">{v.median_of_medians?.toFixed(0)} mg/m³</td><td>{v.min?.toFixed(0)}–{v.max?.toFixed(0)}</td><td>{v.spearman_lake_median_chla_vs_ndci_over_dates?.toFixed(2)}</td></tr>
+              ))}</tbody>
+            </table>
+          ) : <span className="text-ink-3">Not run on this machine yet.</span>}
+          <span className="text-ink-3">Trained by its authors on 2,943 in-situ samples worldwide. No Nagpur lake samples exist to check these numbers; the algae class stays on NDCI.</span>
+        </div>
+        <div className="flex flex-col gap-2">
+          <b>Methane: detectors tested on regions none of them trained on</b>
+          {md ? (
+            <>
+              <span className="text-ink-2">{md.test}. Thresholds were chosen on Mumbai scenes, then frozen.</span>
+              <table className="w-full tabular-nums">
+                <thead><tr className="text-left text-ink-3"><th className="py-1 font-normal">detector</th><th className="font-normal">setting</th><th className="font-normal">Delhi NCR</th><th className="font-normal">Nagpur (no NASA plumes)</th></tr></thead>
+                <tbody>{md.rows.map((x: any) => (
+                  <tr key={x.detector} className="border-t border-line align-top"><td className="py-1 pr-3">{x.detector}</td><td className="pr-3 text-ink-2">{x.setting}</td><td className="pr-3 font-semibold">{det(x.delhi)}</td><td>{x.nagpur ? `${x.nagpur.fa} false alarms` : "–"}</td></tr>
+                ))}</tbody>
+              </table>
+              <span className="text-ink-3">A plume counts as found when a detection overlaps NASA's human-reviewed outline. With 9 plumes in the test set, one plume more or less changes the rate by 11 points.</span>
+            </>
+          ) : <span className="text-ink-3">Results not on this machine yet.</span>}
+        </div>
       </CardContent>
     </Card>
   )
 }
-
 export function EvaluationPage() {
   const [models, setModels] = React.useState<any>()
   const [r, setR] = React.useState<any>()
