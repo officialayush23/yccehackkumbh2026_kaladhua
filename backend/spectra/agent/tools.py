@@ -180,6 +180,9 @@ def methane_records(bbox, date_start: str | None = None, date_end: str | None = 
                     "checks_passed": [c["name"] for c in r.get("checks", []) if c.get("passed")],
                     "checks_failed": [c["name"] for c in r.get("checks", []) if not c.get("passed")],
                     "overlaps_nasa_plume": (r.get("reference") or {}).get("overlaps_nasa_plume"),
+                    "nasa_estimate": [{"plume_id": q.get("plume_id"), "emission_kg_h": q.get("emission_kg_h"),
+                                       "uncertainty_kg_h": q.get("emission_uncertainty_kg_h"), "wind_m_s": q.get("wind_m_s")}
+                                      for q in (((r.get("reference") or {}).get("nasa") or {}).get("plumes") or [])] or None,
                     "granule": r["provenance"]["granule"],
                 })
         if hit:
@@ -189,7 +192,8 @@ def methane_records(bbox, date_start: str | None = None, date_end: str | None = 
            "regions": regions, "passes_scored": passes, "passes_cloudy_or_no_data": skipped,
            "confirmed": sum(r["status"] == "confirmed" for r in recs), "candidates": sum(r["status"] == "candidate" for r in recs),
            "records": recs[:limit], "records_total": len(recs),
-           "rule": "confirmed = clear scene, not cloud, not water, and the plume's own spectrum shows methane; everything else is a candidate for review"}
+           "rule": "confirmed = clear scene, not cloud, not water, and the plume's own spectrum shows methane; everything else is a candidate for review",
+           "nasa_estimate_note": "nasa_estimate is NASA's own emission rate for an overlapping NASA plume (EMIT L2B CH4PLM v002), not SPECTRA's; NASA writes NA for some plumes"}
     if not regions:
         out["status"] = "no_methane_results_for_area"
         out["hint"] = "run python -m scripts.ch4_pipeline --region <name> --bbox ... for this area"

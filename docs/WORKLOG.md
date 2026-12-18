@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was asked, what was done, what is left. See `docs/HANDOFF.md` for the overall state.
 
+## 19 Dec 2026, 05:00 IST: DeepSeek limits raised; NASA's kg/h on methane records
+
+| # | Change | Status |
+|---|---|---|
+| 1 | DeepSeek limits moved to settings (`backend/spectra/config.py`, override in `backend/.env`): `LLM_MAX_TOKENS` 16,384 for every call (was 300 to 6,000; reasoning tokens count against it), `LLM_FACTS_CHARS` 60,000 characters of engine facts (was 6,000 for chat and 12,000 for briefs), reasoning effort `LLM_EFFORT_PLAN` medium (was low), `LLM_EFFORT_REPORT` high (was medium), `LLM_EFFORT_CHAT` low (kept, so chat answers stay fast). The deployed model reports a 1,048,576-token context, so these are our limits, not the model's | done |
+| 2 | NASA plume metadata: new `python -m scripts.fetch_plm_meta` downloads EMIT L2B CH4PLM v002 metadata for every methane region from CMR (Earthdata token) into `backend/data/ch4/plm_meta/` (the default folder `ch4_build` now reads). 12 files (Mumbai 6, Delhi 6, Nagpur 0). Records rebuilt: 10 records overlap a NASA plume and carry NASA's own estimate (848 to 4,787 kg/h, with uncertainty and wind); NASA writes NA for the 2026-01-20 Mumbai plume and the 2026-02-22 plume at 73.025 E | done |
+| 3 | The agent tool, chat card and brief pass NASA's estimate on, labelled as NASA's, never as SPECTRA's | done |
+
 ## 19 Dec 2026, 04:30 IST: MAPL-EMIT methane pipeline merged into main and wired into the agent, chat and app
 
 Asked: integrate the teammate's methane branch (`feat/declutter-admin-usecases`: frozen MAPL-EMIT v4 + our spectral check, plume records, `/api/ch4`, Methane and Alerts pages) and test everything end to end, including agent, tasks and the audit trail.

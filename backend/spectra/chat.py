@@ -81,11 +81,11 @@ def _route_llm(msg: str, ctx: dict) -> dict | None:
     try:
         from .agent.llm import _json
         r = c.chat.completions.create(
-            model=settings.llm_model, temperature=0, max_tokens=800,
+            model=settings.llm_model, temperature=0, max_tokens=settings.llm_max_tokens,
             messages=[{"role": "system", "content": ROUTER_SYSTEM},
                       {"role": "user", "content": f"CONTEXT: {json.dumps(_ctx_summary(ctx))}\nMESSAGE: {msg}"}],
             response_format={"type": "json_schema", "json_schema": {"name": "route", "strict": True, "schema": ROUTER_SCHEMA}},
-            extra_body={"reasoning_effort": "low"},
+            extra_body={"reasoning_effort": settings.llm_effort_chat},
         )
         out = _json(r.choices[0].message.content or "")
         return _clean(out, msg) if out.get("intent") in INTENTS else None
@@ -417,11 +417,11 @@ def _phrase(intent: str, msg: str, facts: dict, ctx: dict) -> str:
     if c is None or intent in ("greet", "set_context", "pixel", "trend", "investigate", "watch", "refused", "out_of_scope", "landcover"):
         return _template(intent, facts, ctx)
     try:
-        slim = json.dumps(facts, default=str)[:6000]
-        r = c.chat.completions.create(model=settings.llm_model, temperature=0.2, max_tokens=300,
+        slim = json.dumps(facts, default=str)[:settings.llm_facts_chars]
+        r = c.chat.completions.create(model=settings.llm_model, temperature=0.2, max_tokens=settings.llm_max_tokens,
                                       messages=[{"role": "system", "content": PHRASE_SYSTEM},
                                                 {"role": "user", "content": f"WHO IS ASKING: {ctx.get('persona') or 'district officer'} (sector: {ctx.get('sector') or 'all'}; goal: {ctx.get('goal') or 'not given'})\nQUESTION: {msg}\nFACTS: {slim}"}],
-                                      extra_body={"reasoning_effort": "low"})
+                                      extra_body={"reasoning_effort": settings.llm_effort_chat})
         txt = re.sub(r"<think>.*?</think>", "", r.choices[0].message.content or "", flags=re.S).strip()
         return txt or _template(intent, facts, ctx)
     except Exception:

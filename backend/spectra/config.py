@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     llm_base_url: str | None = Field(None, validation_alias=AliasChoices("LLM_BASE_URL", "DEEPSEEK_BASE_URL"))
     llm_model: str = Field("deepseek-chat", validation_alias=AliasChoices("LLM_MODEL", "DEEPSEEK_MODEL"))
     llm_api_key: str | None = Field(None, validation_alias=AliasChoices("LLM_API_KEY", "DEEPSEEK_API_KEY"))
+    # token budget per call (reasoning tokens count against it) and how many characters of engine facts the model sees;
+    # the deployed model accepts a 1M-token context, so these are our limits, not the model's
+    llm_max_tokens: int = 16384
+    llm_facts_chars: int = 60000
+    llm_effort_plan: str = "medium"    # planner (JSON plan)
+    llm_effort_report: str = "high"    # district brief
+    llm_effort_chat: str = "low"       # chat routing and replies: kept low so answers arrive in seconds
     modal_key: str | None = None
     modal_secret: str | None = None
     modal_affinity_key: str | None = Field(None, validation_alias=AliasChoices("MODAL_ROUTING_AFFINITY_KEY", "MODAL_AFFINITY_KEY"))

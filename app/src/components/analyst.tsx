@@ -53,7 +53,7 @@ function SmallCard({ c, onFly }: { c: ChatCard; onFly: (lon: number, lat: number
       <button key={r.id} onClick={() => onFly(r.centroid[0], r.centroid[1])} className="flex items-center gap-2 rounded-xl bg-card px-2.5 py-1.5 text-left hover:bg-(--line)">
         <span className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-medium ${r.status === "confirmed" ? "bg-fail-muted text-fail" : "bg-(--soft) text-ink-2"}`}>{r.status}</span>
         <span className="tabular-nums">{r.date}</span>
-        <span className="ml-auto tabular-nums text-ink-2">{r.max_ppm_m != null ? `${Math.round(r.max_ppm_m)} ppm·m` : ""}{r.overlaps_nasa_plume ? " · NASA plume" : ""}</span>
+        <span className="ml-auto tabular-nums text-ink-2">{r.max_ppm_m != null ? `${Math.round(r.max_ppm_m)} ppm·m` : ""}{r.overlaps_nasa_plume ? " · NASA plume" : ""}{r.nasa_estimate?.[0]?.emission_kg_h != null ? ` · NASA: ${Math.round(r.nasa_estimate[0].emission_kg_h)} kg/h` : ""}</span>
       </button>
     )
     return (

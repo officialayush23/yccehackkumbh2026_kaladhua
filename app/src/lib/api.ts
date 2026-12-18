@@ -62,6 +62,7 @@ export type ChatCard =
 export type Ch4RecordBrief = {
   id: string; status: "confirmed" | "candidate"; date: string; centroid: [number, number]; max_ppm_m: number | null; area_km2: number | null
   checks_passed: string[]; checks_failed: string[]; overlaps_nasa_plume: boolean | null; granule: string
+  nasa_estimate: { plume_id: string; emission_kg_h: number | null; uncertainty_kg_h: number | null; wind_m_s: number | null }[] | null
 }
 export type ChatAction =
   | { type: "select_scene"; scene_id: string }

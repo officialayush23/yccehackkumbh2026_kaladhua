@@ -63,9 +63,9 @@ def plan(task: str) -> dict:
             {"role": "user", "content": task},
         ],
         temperature=0,
-        max_tokens=1500,
+        max_tokens=settings.llm_max_tokens,
         response_format={"type": "json_schema", "json_schema": {"name": "plan", "strict": True, "schema": PLAN_SCHEMA}},
-        extra_body={"reasoning_effort": "low"},
+        extra_body={"reasoning_effort": settings.llm_effort_plan},
     )
     return _json(r.choices[0].message.content)
 
@@ -87,13 +87,13 @@ def _json(text: str) -> dict:
 def write_report(task: str, facts: dict) -> str:
     msgs = [
         {"role": "system", "content": REPORT_SYSTEM},
-        {"role": "user", "content": f"TASK: {task}\nFACTS:\n{json.dumps(facts, default=str)[:12000]}"},
+        {"role": "user", "content": f"TASK: {task}\nFACTS:\n{json.dumps(facts, default=str)[:settings.llm_facts_chars]}"},
     ]
     # Reasoning tokens count against max_tokens, so a long facts pack could cut
     # the visible brief off mid-sentence. Give room, and if it still stops on the
     # limit, retry with less reasoning.
     text = ""
-    for effort, cap in (("medium", 6000), ("low", 6000)):
+    for effort, cap in ((settings.llm_effort_report, settings.llm_max_tokens), ("low", settings.llm_max_tokens)):
         r = _client().chat.completions.create(
             model=settings.llm_model, messages=msgs, temperature=0.2,
             max_tokens=cap, extra_body={"reasoning_effort": effort},
