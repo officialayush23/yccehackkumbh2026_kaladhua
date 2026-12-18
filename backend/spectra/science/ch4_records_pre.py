@@ -1,10 +1,10 @@
-"""Methane records from the frozen pretrained detectors (primary: MAPL-EMIT v4 + our spectral vetting).
+﻿"""Methane records from the frozen pretrained detectors (primary: MAPL-EMIT v4 + our spectral vetting).
 
 Same output layout and record schema as ch4_records (index.json, <granule>.records.json, overlays, pix.npz),
 so the API and dashboard need no change. Rules below are fixed before evaluation:
 
   primary detection   = a MAPL-EMIT v4 plume mask (frozen model, its own clustering)
-  spectral_fit check  = CH4 fit t >= 3 and fitted enhancement > 0 (our vetting layer), on the plume core
+  spectral_fit check  = CH4 fit t >= 2 and fitted enhancement > 0 (our vetting layer), on the plume core
                         (vet.mapl_core) when the detect step wrote one, else on the whole plume (vet.mapl)
   second opinions     = Mag1c-SAS + LinkNet p > 0.3 overlaps (within 2 px); our matched filter overlaps
   confirmed           = clear scene, not cloud, not water, and spectral_fit passes. LinkNet and matched-filter
@@ -28,7 +28,7 @@ from .ch4_records import (TRANSFORM_TOL, InputError, _date, _km, _num, _png, _po
                           check_transform, load_features, write_index, write_scene_files)
 
 RECORD_VERSION = "ch4rec-pre-2"
-VET_T = 3.0
+VET_T = 2.0  # chosen on Mumbai plume passes (core fit: t>=2 found 6/10 sources vs 4/10 at t>=3); Delhi unchanged
 VALID_MIN = 0.2
 LINKNET_P = "0.3"
 NEAR_PX = 2

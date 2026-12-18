@@ -91,4 +91,46 @@ The deployed U-Net bundle (`backend/data/ch4/final/model.json`, copied in `docs/
 
 ## Pretrained detectors benchmark
 
-> to be filled from backend/data/ch4/benchmark.json
+Source: `backend/data/ch4/benchmark.json` (`python -m scripts.ch4_benchmark` from `backend\`). Truth: NASA EMIT L2B CH4PLM v002 outlines, one event per outline per granule. **Source found** = any detection touches the NASA outline. **False alert** = a detection touching no NASA outline (NASA's list is incomplete, so some may be real). The strict one-to-one IoU >= 0.10 numbers are in the JSON as well.
+
+Detectors are frozen (never trained by us): MAPL-EMIT v4 (raw output converted with the authors' factor, ppm·m = raw × 23.63) and Mag1c-SAS + LinkNet (onboard-methane-detection 0.1.2). Our layer is the spectral vetting (CH4 absorption fit of the plume, whole outline or plume core = strongest quarter of its pixels).
+
+### Mumbai, all 31 passes (development region)
+
+| Method | Sources found | False alerts | Per pass |
+|---|---|---|---|
+| **MAPL-EMIT v4, frozen** | **9 / 10** | 37 | 1.19 |
+| MAPL + whole-plume vetting, t >= 3 | 5 / 10 | 11 | 0.35 |
+| Our U-Net from scratch (3 seeds, trained on Mumbai) | 5 / 10 | 44 | 1.42 |
+| Our matched filter, 12 sigma | 2 / 10 | 49 | 1.58 |
+| Mag1c-SAS + LinkNet, p > 0.16 / 0.3 / 0.5 | 6 / 2 / 1 of 10 | 191 / 70 / 24 | 6.16 / 2.26 / 0.77 |
+
+### Mumbai, the 7 passes with NASA plumes (plume-core vetting was computed on these)
+
+| Method | Sources found | False alerts |
+|---|---|---|
+| MAPL-EMIT v4, frozen | 9 / 10 | 8 |
+| MAPL + **plume-core** vetting, t >= 2 (**chosen operating point**) | **6 / 10** | **3** |
+| MAPL + plume-core vetting, t >= 3 | 4 / 10 | 2 |
+| MAPL + whole-plume vetting, t >= 3 | 5 / 10 | 1 |
+| Our U-Net from scratch | 5 / 10 | 9 |
+| Our matched filter, 12 sigma | 2 / 10 | 17 |
+
+### Delhi NCR (3 passes) and Nagpur (1 pass): never used for training or tuning, run on the laptop CPU
+
+| Method | Delhi sources found | Delhi false alerts per pass | Nagpur false alerts |
+|---|---|---|---|
+| **MAPL-EMIT v4, frozen** | **3 / 4** | 3.67 | **0** |
+| MAPL + plume-core vetting, t >= 2 or 3 | 1 / 4 | **0** | 0 |
+| MAPL + whole-plume vetting, t >= 3 | 0 / 4 | 0.67 | 0 |
+| Our U-Net from scratch | 0 / 4 | 4.33 | 0 |
+| Our matched filter, 12 sigma | 0 / 4 | 0.67 | 0 |
+
+### What the numbers say
+
+- Frozen MAPL-EMIT is the only detector that holds up on a city it never saw: 9/10 sources in Mumbai, 3/4 in Delhi, no false alert on the Nagpur pass. Our from-scratch U-Net drops from 5/10 (Mumbai) to 0/4 (Delhi): it overfit.
+- Mag1c-SAS + LinkNet (trained on airborne STARCOP data) does not transfer to these EMIT scenes: many alerts, few matched sources.
+- Spectral vetting is precise but strict: every Delhi plume it confirmed is a NASA plume, but it confirms few. Vetting the plume core instead of the whole MAPL outline recovers part of the recall (Mumbai 4 → 6 of 10 at t >= 2; Delhi 0 → 1 of 4).
+- Product rule: every MAPL plume becomes a record; it is **confirmed** only when clear scene, no cloud, not water and the plume-core methane fit passes (t >= 2, chosen on Mumbai); otherwise it is a **candidate** for review. Records built: Mumbai 44 (16 confirmed), Delhi 14 (1 confirmed), Nagpur 0.
+- Sample sizes are small (10 Mumbai events, 4 Delhi events, 1 Nagpur pass). Each Delhi event is 25 percentage points. On the 11 Mumbai passes without NASA plumes, plume-core vetting was not recomputed (raw radiance not re-downloaded); those records use the whole-plume fit.
+- Measured time per granule on the laptop CPU (`services/ch4/run_local.py`): MAPL 33–139 s, LinkNet 4–12 s; download 1.5–7 min at 3–9 MB/s (it took 77 min once when the connection dropped to 0.2 MB/s). On Modal T4: about 190 s per granule including download.
