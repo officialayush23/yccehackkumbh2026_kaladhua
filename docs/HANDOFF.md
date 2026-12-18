@@ -42,7 +42,7 @@ State as of 18 Dec 2026, 17:45 IST. Read this first, then `docs/STATUS.md` and `
 | Same on a 13%-cloud date | water 100%, crop 91.5% | dev machine |
 | Pixel latency | p50 3.7 ms server | dev machine; laptop pending |
 | Methane vs NASA (Gujarat, held-out granule) | Setting chosen on the calibration granule by plume-level F1: no smoothing, 8σ. On the held-out granule: 0/2 NASA plumes hit, 4 detections outside them, r = 0.55 vs NASA enhancement. (Older pixel-F1 choice: 1/2 hit but 861 false patches.) Weak result; report it as is | laptop, 18 Dec 17:39 |
-| MAPL-EMIT | not yet run successfully (laptop CPU run ran out of memory); now moved to the Modal GPU service | pending |
+| MAPL-EMIT (Modal T4) | Ran on both granules (161 s / 172 s inference). Held-out: 95 candidates, 0 clustered plumes, 0/2 NASA plumes hit. Calibration: 380 candidates, 4 plumes, 2/2 hit, 1 outside NASA plumes. Grids verified identical. Output scale unexplained, so unverified (see section 8) | Modal, 18 Dec |
 
 Connections checked 18 Dec from the laptop: Supabase pooler OK (tables present; `scenes` 1 row, `investigations` 0, so no agent run has been saved yet), DeepSeek endpoint on Modal OK (`/models` 200), NASA Earthdata token OK (protected LP DAAC file 206), Planetary Computer STAC OK, GitHub push access OK. Modal CLI was not logged in on this laptop; `scripts\modal-setup.ps1` does that.
 
@@ -53,6 +53,7 @@ Connections checked 18 Dec from the laptop: Supabase pooler OK (tables present; 
    (skips finished steps: cloudy date, MAPL on Modal, methane re-scored by plume-level F1, latency, report, commit). If Modal is unreachable it falls back to the local CPU path.
 3. If MAPL fails on both, the report keeps our detector only; say so honestly in the pitch.
 4. `cd app; npm run tauri dev` and click through: Explore (cloudy date: click a cloud, a roof, a field, a lake; check the Temporal change panel and District brief), Missions, Evaluation.
+4b. EMIT quality flags: the ingested EMIT scene `EMIT_L2A_RFL_002_20251218T072339` has no `mask.npy` (the L2A MASK file was not ingested), so EMIT pixels get no cloud/cirrus/aerosol flags. Re-ingest it with its MASK file from the Satellite data page.
 5. Investigate: run one task end to end, approve the plan, open the brief, check the row in Supabase `investigations`.
 6. Evaluation page: methane card added (SPECTRA vs MAPL-EMIT vs NASA, served from `/api/eval/methane`); check it renders once MAPL has run.
 7. Update the deck results slide with the final EVAL_REPORT numbers; rehearse the 3-minute demo twice.
@@ -94,8 +95,10 @@ cd backend; .\.venv\Scripts\python.exe -m pytest -q tests
 ## 8. Methane: honest position and next steps
 
 - Today: physics matched filter (column-wise, EMIT ATBD style) + held-out calibration, scored against NASA L2B plume complexes with pixel and plume-level F1; MAPL-EMIT (Google Research + NASA JPL, pretrained, CC BY 4.0) as an independent detector scored the same way.
-- Pitch line: two independent detectors, physics and deep learning, both checked against NASA; agreement raises confidence.
+- Pitch line: SPECTRA's physics detector is validated against NASA L2B and the result is weak (0/2 on the held-out granule). MAPL-EMIT runs as a second detector on Modal, but its output scale is not yet understood, so do not use it to support or contradict SPECTRA. Do not say "agreement raises confidence".
 - Not built (do not claim): SegFormer / U-Net / learnable matched filter, wind-aware validation, synthetic plume training.
+- MAPL findings (scripts/mapl_diagnose.py, data/mapl_diagnosis.json): grids match exactly (shape and affine; no shift helps). MAPL's output is a sparse predicted concentration, about 0 off-plume, so whole-swath r with NASA's noisy field is low by construction; inside NASA plume windows r is 0.23 (held-out) and 0.58 (calibration). MAPL's spectral vetting adds metadata and removes nothing; 0 plumes means no cluster of >= 6 candidates formed.
+- Open: MAPL's own code treats its output as ppm m (background threshold 30), yet inside NASA plumes it reads 1-4 where NASA reads 350-500 ppm m. Radiance input is in NASA's uW/cm^2/sr/nm. Check MAPL's docs/paper for the expected input scale and output convention before any further run. Do not retrain or re-run until this is understood; raw outputs in ackend\data\mapl are kept as is.
 - Cheap upgrades if time: Ledoit–Wolf covariance shrinkage in the matched filter; uncertainty-normalised enhancement (enh / CH4UNCERT) before thresholding; a third granule with no NASA plumes to count false alarms.
 
 ## 9. Services (microservice layout)
