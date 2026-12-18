@@ -119,24 +119,48 @@ def score_labels(labels, refs, pad):
             "false_components": false, "mean_window_f1": float(np.mean(f1s)) if f1s else 0.0}
 
 
-def mapl_result(prefix, refs, ref_enh, pad):
-    labels = np.load(f"{prefix}_plumes.npy")
-    enh = np.load(f"{prefix}_enhancement.npy").astype(np.float32)
-    if labels.shape != ref_enh.shape:
-        # MAPL orthorectifies with the same GLT as NASA L2B, so this should not happen; crop to the overlap if it does
-        h, w = min(labels.shape[0], ref_enh.shape[0]), min(labels.shape[1], ref_enh.shape[1])
-        labels, enh = labels[:h, :w], enh[:h, :w]
-        refs = [(n, m[:h, :w]) for n, m in refs]
-        ref_enh = ref_enh[:h, :w]
-    enh[enh <= -9000] = np.nan
-    secs = Path(f"{prefix}_seconds.txt")
+def mapl_result(prefix, l1b, enh_tif, refs, ref_enh, pad):
+    """Score existing MAPL-EMIT outputs for one granule. Grid alignment is checked, not assumed;
+    MAPL values are reported raw (no units), and only plume-level matches are treated as skill."""
+    from spectra.science import mapl_io
+
+    grid = mapl_io.l1b_matches_l2b(l1b, enh_tif)  # raises if the L1B GLT grid differs from the L2B grid
+    m = mapl_io.load_mapl(prefix, ref_enh.shape)  # raises if MAPL arrays are not on that grid
+    labels, enh = m["labels"], m["enhancement"]
+    swath = np.isfinite(ref_enh)
+    any_ref = np.zeros(ref_enh.shape, bool)
+    for _, r in refs:
+        any_ref |= r
     out = score_labels(labels, refs, pad)
     out["object_f1"] = object_f1(out["plumes_detected"], len(refs), out["components"] - out["false_components"], out["components"])
-    run = Path(f"{prefix}_run.json")
-    where = "on a Modal GPU" if run.exists() and json.loads(run.read_text()).get("where") == "Modal" else "locally"
-    out.update({"model": f"MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, run {where}",
-                "inference_seconds": float(secs.read_text().replace(",", "")) if secs.exists() else None,
-                "agreement_vs_nasa_enhancement": agreement(enh, ref_enh)})
+    cand = Path(f"{prefix}_candidates.parquet")
+    n_cand = None
+    if cand.exists():
+        try:
+            import pyarrow.parquet as pq  # optional in the engine env
+            n_cand = pq.read_metadata(cand).num_rows
+        except ImportError:
+            pass
+    run = m["run"] or {}
+    where = "a Modal T4 GPU (gpu='T4' in services/mapl/modal_app.py)" if run.get("where") == "Modal" else "local CPU"
+    windows = np.zeros(ref_enh.shape, bool)
+    for _, r in refs:
+        rr, cc = np.nonzero(r)
+        if rr.size:
+            windows[max(0, rr.min() - pad):rr.max() + pad + 1, max(0, cc.min() - pad):cc.max() + pad + 1] = True
+    out.update({
+        "model": f"MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, pretrained, run on {where}",
+        "run": run,
+        "grid_check": grid,
+        "candidates": n_cand,
+        "predicted_plumes": int(labels.max()),
+        "inference_seconds": run.get("inference_seconds"),
+        "raw_output_stats_unitless": mapl_io.raw_stats(enh, swath, any_ref),
+        "exploratory_pearson_r": {  # different quantities: a sparse model output vs a noisy matched-filter field
+            "whole_swath": mapl_io.pearson(enh, ref_enh, swath),
+            "inside_nasa_plume_windows": mapl_io.pearson(enh, ref_enh, swath & windows),
+        },
+    })
     return out
 
 
@@ -157,10 +181,16 @@ def main():
     ap.add_argument("--enh", required=True)
     ap.add_argument("--plm", nargs="+", required=True)
     ap.add_argument("--pad-px", type=int, default=17, help="window padding around each NASA plume (17 px ≈ 1 km)")
-    ap.add_argument("--mapl", help="prefix of MAPL-EMIT outputs for the evaluation granule (from scripts/mapl-run.ps1)")
+    ap.add_argument("--mapl", help="prefix of MAPL-EMIT outputs for the evaluation granule (scripts/mapl_remote.py)")
+    ap.add_argument("--mapl-calib", help="prefix of MAPL-EMIT outputs for the calibration granule (reported separately)")
     ap.add_argument("--out", default="data/methane_eval.json")
     a = ap.parse_args()
 
+    from spectra.science import mapl_io
+
+    # the matched-filter maps are placed on the L2B grid through the L1B GLT; confirm the two grids are the same
+    grid_checks = {"calibration": mapl_io.l1b_matches_l2b(a.calib_l1b, a.calib_enh),
+                   "evaluation": mapl_io.l1b_matches_l2b(a.l1b, a.enh)}
     c_ours, c_ref, c_grid, _ = ortho_enhancement(a.calib_l1b, a.calib_enh)
     c_refs = plume_masks(a.calib_plm, c_grid, c_ours.shape)
     sweep = []
@@ -181,7 +211,7 @@ def main():
     raw = score(e_ours, e_refs, 3.0, 0.0, a.pad_px)  # the untuned setting, for transparency
     out = {
         "algo_version": ALGO_VERSION, "eval_granule": Path(a.l1b).name, "calibration_granule": Path(a.calib_l1b).name,
-        "matched_filter_seconds": t_mf, "chosen_on_calibration": best,
+        "matched_filter_seconds": t_mf, "chosen_on_calibration": best, "grid_check": grid_checks,
         "nasa_plumes": len(a.plm), "nasa_plumes_detected": fixed["plumes_detected"],
         "spectra_plume_components": fixed["components"], "spectra_components_outside_nasa_plumes": fixed["false_components"],
         "mean_window_f1": fixed["mean_window_f1"], "object_f1": fixed["object_f1"], "per_plume": fixed["per_plume"], "threshold": fixed["threshold"],
@@ -192,7 +222,10 @@ def main():
         "calibration_sweep": sweep,
     }
     if a.mapl and Path(f"{a.mapl}_plumes.npy").exists():
-        out["mapl_emit"] = mapl_result(a.mapl, e_refs, e_ref, a.pad_px)
+        out["mapl_emit"] = mapl_result(a.mapl, a.l1b, a.enh, e_refs, e_ref, a.pad_px)
+    if a.mapl_calib and Path(f"{a.mapl_calib}_plumes.npy").exists():
+        # reported separately: MAPL was not tuned on it, but it is not a held-out result for SPECTRA's settings
+        out["mapl_emit_calibration_granule"] = mapl_result(a.mapl_calib, a.calib_l1b, a.calib_enh, c_refs, c_ref, a.pad_px)
     Path(a.out).write_text(json.dumps(out, indent=1, default=float))
     print(json.dumps({k: v for k, v in out.items() if k not in ("calibration_sweep",)}, indent=1, default=float))
 
