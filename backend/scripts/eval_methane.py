@@ -132,7 +132,9 @@ def mapl_result(prefix, refs, ref_enh, pad):
     secs = Path(f"{prefix}_seconds.txt")
     out = score_labels(labels, refs, pad)
     out["object_f1"] = object_f1(out["plumes_detected"], len(refs), out["components"] - out["false_components"], out["components"])
-    out.update({"model": "MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, run locally",
+    run = Path(f"{prefix}_run.json")
+    where = "on a Modal GPU" if run.exists() and json.loads(run.read_text()).get("where") == "Modal" else "locally"
+    out.update({"model": f"MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, run {where}",
                 "inference_seconds": float(secs.read_text().replace(",", "")) if secs.exists() else None,
                 "agreement_vs_nasa_enhancement": agreement(enh, ref_enh)})
     return out
