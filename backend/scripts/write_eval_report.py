@@ -83,7 +83,7 @@ Scene `{cd['scene']}`: {cd['cloud_fraction']*100:.1f}% of the area is cloud or c
 SPECTRA flags zero cloud or shadow pixels on this date: the SCL quality mask removes them before any index is scored.
 """)
     md.append("## 4. Interactive pixel-query latency\n")
-    md.append(open(a.latency).read() if a.latency else "_Run `python -m scripts.bench_latency --scene <id> -n 1000 > latency.md` against the running app and pass `--latency latency.md`._\n")
+    md.append(open(a.latency, encoding="utf-8-sig").read() if a.latency else "_Run `python -m scripts.bench_latency --scene <id> -n 1000 > latency.md` against the running app and pass `--latency latency.md`._\n")
     md.append("\n## 5. Methane plumes vs NASA EMIT L2B (Mission C)\n")
     if a.methane:
         m = json.load(open(a.methane))
@@ -103,14 +103,14 @@ SPECTRA flags zero cloud or shadow pixels on this date: the SCL quality mask rem
         md.append("")
         if m.get("mapl_emit"):
             mp = m["mapl_emit"]; mag = mp["agreement_vs_nasa_enhancement"]
-            secs = f", {mp['inference_seconds']:.0f} s on this laptop" if mp.get("inference_seconds") else ""
-            md.append(f"**Deep-learning comparison: MAPL-EMIT** (Google Research + NASA JPL vision transformer, pretrained weights, run locally{secs}). Same NASA plumes, same scoring:\n")
+            secs = f", {mp['inference_seconds']:.0f} s inference" if mp.get("inference_seconds") else ""
+            md.append(f"**Deep-learning comparison: {mp.get('model', 'MAPL-EMIT')}**{secs}. Pretrained weights, no retraining. Same NASA plumes, same scoring:\n")
             md.append("| detector | NASA plumes hit | plume F1 | mean window F1 | patches outside NASA plumes | r vs NASA enhancement |\n|---|---|---|---|---|")
             md.append(f"| SPECTRA matched filter (calibrated) | {m['nasa_plumes_detected']} / {m['nasa_plumes']} | {m.get('object_f1', 0):.3f} | {m['mean_window_f1']:.3f} | {m['spectra_components_outside_nasa_plumes']} | {ag['pearson_r']:.3f} |")
             md.append(f"| MAPL-EMIT | {mp['plumes_detected']} / {m['nasa_plumes']} | {mp.get('object_f1', 0):.3f} | {mp['mean_window_f1']:.3f} | {mp['false_components']} | {mag['pearson_r']:.3f} |")
-            md.append("\nMAPL-EMIT patches outside NASA's hand-annotated plumes are not automatically false: the paper reports it finds about 1.5x as many plausible plumes as human analysts. SPECTRA uses MAPL as an independent second detector; agreement between the two raises confidence in a plume.\n")
+            md.append("\nCaution: in this run MAPL-EMIT's enhancement output spans roughly 0 to 0.4 while NASA L2B spans about ±900 ppm·m, so the two are probably on different scales and the correlation above may not be a fair comparison. MAPL vetted no plumes on this granule (its candidate stage proposed some, all were rejected). We have not yet confirmed that our MAPL inputs match what the model expects; treat this row as unverified, not as evidence that MAPL fails.\n")
     md.append("\n## Data provenance\n\n" + "\n".join(f"- `{s}`" for s in r["scenes"]) + "\n\nSources: Sentinel-2 L2A via Microsoft Planetary Computer STAC; ESA WorldCover 2021 v200; NASA EMIT via LP DAAC/earthaccess.\n")
-    open(a.out, "w").write("\n".join(md))
+    open(a.out, "w", encoding="utf-8").write("\n".join(md))
     print("wrote", a.out)
 
 
