@@ -6,6 +6,7 @@
 # Safe to re-run.
 $ErrorActionPreference = "Stop"
 $env:PYTHONWARNINGS = "ignore"
+$env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"  # Modal prints build logs with non-ASCII characters
 $root = Split-Path -Parent $PSScriptRoot
 $be = Join-Path $root "backend"
 $py = Join-Path $be ".venv\Scripts\python.exe"
