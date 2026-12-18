@@ -9,6 +9,8 @@ import { ExplorePage } from "@/pages/explore"
 import { InvestigatePage } from "@/pages/investigate"
 import { MissionsPage } from "@/pages/missions"
 import { ReportsPage } from "@/pages/reports"
+import { WorkspacePage } from "@/pages/workspace"
+import { MethodsPage } from "@/pages/methods"
 
 export default function App() {
   return (
@@ -17,7 +19,9 @@ export default function App() {
         <SceneProvider>
           <AppShell>
             <Routes>
-              <Route path="/" element={<ExplorePage />} />
+              <Route path="/" element={<WorkspacePage />} />
+              <Route path="/explore" element={<ExplorePage />} />
+              <Route path="/methods" element={<MethodsPage />} />
               <Route path="/missions" element={<MissionsPage />} />
               <Route path="/investigate" element={<InvestigatePage />} />
               <Route path="/reports" element={<ReportsPage />} />
