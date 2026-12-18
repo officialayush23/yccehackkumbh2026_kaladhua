@@ -1,0 +1,348 @@
+"""Agent-first workspace: a conversation that builds context and drives the map.
+
+Each user message goes through three steps:
+  1. ROUTE: decide the intent and any context updates (area, date, mission, point, term).
+     DeepSeek with a strict JSON schema when configured; a deterministic keyword router
+     otherwise, so the workspace never dead-ends.
+  2. TOOLS: compute everything from the cubes (brief, quality, series, evaluation, glossary).
+     Tools return CARDS (structured results the UI renders) and ACTIONS (map/layer/scene).
+  3. PHRASE: a short reply that explains the result in practical terms. The LLM may only use
+     numbers present in the tool facts; without an LLM a template is used.
+Long investigations hand off to the LangGraph agent (plan → human approval → run → brief).
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+import uuid
+
+import numpy as np
+
+from . import brief, explain
+from .config import settings
+from .science import temporal
+from .store import cache
+
+INTENTS = ["greet", "set_context", "overview", "brief", "clouds", "severity", "pixel", "trend",
+           "explain", "methane", "water", "evaluation", "investigate", "scenes"]
+
+ROUTER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "intent": {"type": "string", "enum": INTENTS},
+        "mission": {"type": ["string", "null"], "enum": ["agriculture", "water", "methane", None]},
+        "date": {"type": ["string", "null"], "description": "YYYY-MM-DD the user refers to, if any"},
+        "lon": {"type": ["number", "null"]}, "lat": {"type": ["number", "null"]},
+        "term": {"type": ["string", "null"], "description": "index/method the user asks about, e.g. ndre, swir, mapl"},
+        "goal": {"type": ["string", "null"], "description": "the user's underlying goal in a few words, if stated"},
+    },
+    "required": ["intent", "mission", "date", "lon", "lat", "term", "goal"],
+    "additionalProperties": False,
+}
+
+ROUTER_SYSTEM = f"""You route messages in SPECTRA, a satellite workstation for crop stress, water quality and methane.
+Return ONLY JSON. Intents:
+greet (hello/what can you do), set_context (user states area/date/mission/goal), overview (how is the area doing),
+brief (district brief/report), clouds (clouds/shadows/quality/data gaps), severity (where are stressed fields / hotspots),
+pixel (a specific lon/lat point), trend (change over time / compare dates), explain (what is NDRE/SWIR/etc),
+methane (methane plumes/leaks), water (lakes/algae/bloom/turbidity), evaluation (accuracy/validation/how good),
+investigate (a multi-step analysis the user wants run end to end), scenes (which dates/data are available).
+Never invent numbers."""
+
+PHRASE_SYSTEM = """You are SPECTRA's analyst. Explain the FACTS to a district officer in 2-4 short sentences:
+what was found, what it means on the ground, what to do next. Use ONLY numbers that appear in FACTS.
+Say "satellite-indicated", never "confirmed". No markdown headings, no lists."""
+
+SESSIONS: dict[str, dict] = {}
+
+
+def _llm():
+    if not settings.llm_base_url:
+        return None
+    try:
+        from .agent.llm import _client
+        return _client()
+    except Exception:
+        return None
+
+
+def _route_llm(msg: str, ctx: dict) -> dict | None:
+    c = _llm()
+    if c is None:
+        return None
+    try:
+        from .agent.llm import _json
+        r = c.chat.completions.create(
+            model=settings.llm_model, temperature=0, max_tokens=400,
+            messages=[{"role": "system", "content": ROUTER_SYSTEM},
+                      {"role": "user", "content": f"CONTEXT: {json.dumps(_ctx_summary(ctx))}\nMESSAGE: {msg}"}],
+            response_format={"type": "json_schema", "json_schema": {"name": "route", "strict": True, "schema": ROUTER_SCHEMA}},
+            extra_body={"reasoning_effort": "low"},
+        )
+        out = _json(r.choices[0].message.content)
+        return out if out.get("intent") in INTENTS else None
+    except Exception:
+        return None
+
+
+def _route_rules(msg: str) -> dict:
+    t = msg.lower()
+    out = {"intent": "greet", "mission": None, "date": None, "lon": None, "lat": None, "term": None, "goal": None}
+    m = re.search(r"(-?\d{1,3}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)", t)
+    if m:
+        a, b = float(m[1]), float(m[2])
+        out["lon"], out["lat"] = (a, b) if abs(a) > abs(b) else (b, a)  # India: lon (~70-90) > lat (~8-35)
+    d = re.search(r"(20\d\d-\d\d-\d\d)", t)
+    out["date"] = d[1] if d else None
+    out["mission"] = ("methane" if re.search(r"methane|ch4|plume|leak", t) else
+                      "water" if re.search(r"water|lake|algae|bloom|turbid|river", t) else
+                      "agriculture" if re.search(r"crop|farm|field|stress|agri|ndre|yield", t) else None)
+    term = explain.find(t)
+    if re.search(r"\b(what is|what's|what does|explain|meaning|mean|define|why)\b", t) and term:
+        out["intent"], out["term"] = "explain", term
+    elif out["lon"] is not None:
+        out["intent"] = "pixel"
+    elif re.search(r"investigat|run .*analysis|end to end|full analysis", t):
+        out["intent"] = "investigate"
+    elif re.search(r"brief|report|summary for", t):
+        out["intent"] = "brief"
+    elif re.search(r"cloud|shadow|haze|quality|gap", t):
+        out["intent"] = "clouds"
+    elif re.search(r"accura|validat|how good|evaluat|false (alarm|positive)|f1|iou", t):
+        out["intent"] = "evaluation"
+    elif out["mission"] == "methane":
+        out["intent"] = "methane"
+    elif re.search(r"trend|over time|compare|change|before|history", t):
+        out["intent"] = "trend"
+    elif out["mission"] == "water":
+        out["intent"] = "water"
+    elif re.search(r"hotspot|worst|stress|severity|where .*(visit|check|send|go)|priorit|first|field officer", t):
+        out["intent"] = "severity"
+    elif re.search(r"date|scene|data available|which days|ingest", t):
+        out["intent"] = "scenes"
+    elif re.search(r"how is|how are|overview|status|condition|health", t):
+        out["intent"] = "overview"
+    elif out["date"] or out["mission"] or re.search(r"focus|look at|area|district|nagpur|set", t):
+        out["intent"] = "set_context"
+    elif term:
+        out["intent"], out["term"] = "explain", term
+    return out
+
+
+def _s2() -> list:
+    return sorted([m for m in cache.list() if m.instrument == "Sentinel-2"], key=lambda m: m.acquired)
+
+
+def _ctx_summary(ctx: dict) -> dict:
+    return {k: ctx.get(k) for k in ("area", "scene_id", "date", "mission", "goal")}
+
+
+def _pick_scene(ctx: dict, date: str | None) -> str | None:
+    s2 = _s2()
+    if not s2:
+        return None
+    if date:
+        best = min(s2, key=lambda m: abs((np.datetime64(m.acquired[:10]) - np.datetime64(date)).astype(int)))
+        return best.scene_id
+    return ctx.get("scene_id") or s2[-1].scene_id
+
+
+def _context_card(ctx: dict) -> dict:
+    s2 = _s2()
+    m = cache.get(ctx["scene_id"]).meta if ctx.get("scene_id") else None
+    return {"type": "context", "area": ctx.get("area"), "bbox": m.bbox if m else None,
+            "date": m.acquired[:10] if m else None, "scene_id": ctx.get("scene_id"), "mission": ctx.get("mission"),
+            "goal": ctx.get("goal"), "dates_available": [x.acquired[:10] for x in s2],
+            "emit_scenes": [x.scene_id for x in cache.list() if x.instrument == "EMIT"]}
+
+
+def _quality(scene_id: str) -> dict:
+    sc = cache.get(scene_id)
+    q = np.asarray(sc.mask) if sc.mask is not None else None
+    if q is None:
+        return {"type": "quality", "scene_id": scene_id, "available": False}
+    n = q.size
+    cnt = lambda bit: int(((q & bit) > 0).sum())  # noqa: E731
+    clouds, cirrus, shadow, water = cnt(1), cnt(2), cnt(32), cnt(4)
+    usable = int(((q & (1 | 2 | 32 | 128)) == 0).sum())
+    per_date = []
+    for m in _s2():
+        mq = cache.get(m.scene_id).mask
+        if mq is not None:
+            mq = np.asarray(mq)
+            per_date.append({"date": m.acquired[:10], "scene_id": m.scene_id, "cloud_pct": round(float(((mq & 3) > 0).mean()) * 100, 1)})
+    return {"type": "quality", "scene_id": scene_id, "date": sc.meta.acquired[:10], "available": True, "pixels": n,
+            "cloud_pct": round((clouds + cirrus) / n * 100, 1), "shadow_pct": round(shadow / n * 100, 1),
+            "water_pct": round(water / n * 100, 1), "usable_pct": round(usable / n * 100, 1), "per_date": per_date}
+
+
+def _eval_card() -> dict:
+    out = {"type": "evaluation"}
+    p = settings.spectra_data_dir / "eval_results.json"
+    if p.exists():
+        r = json.loads(p.read_text())
+        w, a, lt = r.get("confounders_water", {}), r.get("confounders_agriculture", {}), r.get("lead_time", {})
+        out.update({"water": {k: w.get(k) for k in ("naive_false_positives", "spectra_false_positives", "fp_reduction")},
+                    "agriculture": {k: a.get(k) for k in ("naive_false_positives", "spectra_false_positives", "fp_reduction")},
+                    "lead_time": {k: lt.get(k) for k in ("ndre_detected_fraction", "vari_detected_fraction", "lead_days_median", "lead_days_mean")},
+                    "cloudy_date": ({"cloud_fraction": r["cloudy_date"]["cloud_fraction"],
+                                     "water_fp_reduction": r["cloudy_date"]["water"].get("fp_reduction"),
+                                     "agri_fp_reduction": r["cloudy_date"]["agriculture"].get("fp_reduction")} if r.get("cloudy_date") else None)})
+    out["methane"] = _methane_card().get("summary")
+    return out
+
+
+def _methane_card() -> dict:
+    p = settings.spectra_data_dir / "methane_eval.json"
+    if not p.exists():
+        return {"type": "methane", "available": False}
+    m = json.loads(p.read_text())
+    s = {"nasa_plumes": m.get("nasa_plumes"), "spectra_hit": m.get("nasa_plumes_detected"),
+         "spectra_false_patches": m.get("spectra_components_outside_nasa_plumes"),
+         "spectra_plume_f1": m.get("object_f1"), "pearson_r": (m.get("agreement_vs_nasa_enhancement") or {}).get("pearson_r"),
+         "eval_granule": m.get("eval_granule")}
+    mp, mc = m.get("mapl_emit"), m.get("mapl_emit_calibration_granule")
+    if isinstance(mp, dict):
+        s["mapl_hit_eval"] = mp.get("plumes_detected")
+        s["mapl_seconds"] = mp.get("inference_seconds")
+    if isinstance(mc, dict):
+        s["mapl_hit_calibration"] = mc.get("plumes_detected")
+    return {"type": "methane", "available": True, "summary": s}
+
+
+def _template(intent: str, facts: dict, ctx: dict) -> str:
+    c = facts.get("cards", [])
+    first = c[0] if c else {}
+    if intent == "greet":
+        return ("I'm SPECTRA's analyst. Tell me the area and what you care about (crops, water or methane), and I'll pull the "
+                "satellite dates, check clouds, map stressed fields and write a district brief. Every number comes from the data.")
+    if intent == "explain" and first.get("type") == "explain":
+        return f"{first['name']}: {first['short']} {first['practical']}"
+    if intent == "clouds" and first.get("available"):
+        return (f"On {first['date']}, {first['cloud_pct']}% of the area is cloud and {first['shadow_pct']}% cloud shadow; "
+                f"{first['usable_pct']}% is clear enough to analyse. I've switched the map to the quality layer. "
+                "Cloud and shadow pixels are never scored, so they cannot raise false alarms.")
+    if intent in ("brief", "overview", "severity") and first.get("type") == "brief":
+        s = first["severity_counts"]
+        return (f"On {first['date']}, {first['assessed']:,} crop pixels were assessed. {s['severe']:,} are severe and {s['moderate']:,} "
+                f"moderate: those fields have much less chlorophyll than other fields today, so they are the first to visit. "
+                f"{first['water_pixels']:,} open-water pixels were checked for algae. The map now shows crop severity.")
+    if intent == "methane" and first.get("type") == "methane" and not first.get("available"):
+        return "Methane validation has not been run on this machine yet (scripts\\methane-validation.ps1 writes it)."
+    if intent == "evaluation" and first.get("type") == "evaluation" and not first.get("water"):
+        return "The evaluation has not been run on this machine yet. Run scripts\\run-all.ps1 and ask again."
+    if intent == "methane" and first.get("available"):
+        s = first["summary"]
+        return (f"Methane is our weakest mission so far: on the held-out NASA scene our detector hits {s.get('spectra_hit')} of "
+                f"{s.get('nasa_plumes')} reviewed plumes, with {s.get('spectra_false_patches')} false patches. Treat methane output as "
+                "candidates to verify, not detections.")
+    if intent == "evaluation":
+        a = facts.get("cards", [{}])[0].get("agriculture") or {}
+        w = facts.get("cards", [{}])[0].get("water") or {}
+        if a.get("fp_reduction") is not None and w.get("fp_reduction") is not None:
+            fl = lambda x, d: f"{int(x * 10 ** (d + 2)) / 10 ** d:.{d}f}"  # floor, so 99.999% never prints as 100%  # noqa: E731
+            return (f"Against simple single-index thresholds, SPECTRA cuts false alarms by {fl(w['fp_reduction'], 2)}% on water and "
+                    f"{fl(a['fp_reduction'], 1)}% on crops, graded against ESA WorldCover which no rule reads. "
+                    "In practice: an officer acting on SPECTRA's alerts is not sent to trees, roofs or clouds.")
+    if intent == "set_context":
+        return "Context updated. Ask for an overview, the clouds, stressed fields, or click any pixel on the map."
+    if intent == "scenes":
+        return f"{len(first.get('dates_available', []))} Sentinel-2 dates are ingested for this area."
+    if intent == "investigate":
+        return "I'll plan a full investigation. Review the plan below and approve it to run."
+    if intent == "pixel":
+        return "Opening that pixel: spectrum, uncertainty, what it most looks like, and how it changed across dates."
+    if intent == "trend":
+        return "Click a field on the map (or give me lon, lat) and I'll show how it changed across every date, with red-edge and RGB side by side."
+    if intent == "water":
+        return "Here is the water picture for this date. Bloom-risk means chlorophyll-a high enough to sample the lake."
+    return "Done."
+
+
+def _phrase(intent: str, msg: str, facts: dict, ctx: dict) -> str:
+    c = _llm()
+    if c is None or intent in ("greet", "set_context", "pixel", "trend", "investigate"):
+        return _template(intent, facts, ctx)
+    try:
+        slim = json.dumps(facts, default=str)[:6000]
+        r = c.chat.completions.create(model=settings.llm_model, temperature=0.2, max_tokens=300,
+                                      messages=[{"role": "system", "content": PHRASE_SYSTEM},
+                                                {"role": "user", "content": f"QUESTION: {msg}\nFACTS: {slim}"}],
+                                      extra_body={"reasoning_effort": "low"})
+        txt = re.sub(r"<think>.*?</think>", "", r.choices[0].message.content or "", flags=re.S).strip()
+        return txt or _template(intent, facts, ctx)
+    except Exception:
+        return _template(intent, facts, ctx)
+
+
+def handle(session_id: str | None, message: str, ui_ctx: dict | None = None) -> dict:
+    t0 = time.perf_counter()
+    sid = session_id or str(uuid.uuid4())
+    ctx = SESSIONS.setdefault(sid, {"area": "Nagpur", "mission": None, "scene_id": None, "goal": None, "history": []})
+    if ui_ctx:  # the map's current scene is part of the context
+        for k in ("scene_id", "mission"):
+            if ui_ctx.get(k):
+                ctx[k] = ui_ctx[k]
+    r = _route_llm(message, ctx)
+    router = "llm" if r else "rules"
+    r = r or _route_rules(message)
+    intent = r["intent"]
+    if r.get("mission"):
+        ctx["mission"] = r["mission"]
+    if r.get("goal"):
+        ctx["goal"] = r["goal"]
+    if r.get("date") or not ctx.get("scene_id"):
+        ctx["scene_id"] = _pick_scene(ctx, r.get("date"))
+
+    cards, actions = [], []
+    scene = ctx.get("scene_id")
+    if scene:
+        actions.append({"type": "select_scene", "scene_id": scene})
+    try:
+        if intent in ("greet", "set_context", "scenes"):
+            cards.append(_context_card(ctx))
+        elif intent == "explain":
+            k = r.get("term") or explain.find(message) or "spectrum"
+            k = k if k in explain.TERMS else (explain.find(k) or "spectrum")
+            cards.append({"type": "explain", "key": k, **explain.TERMS[k]})
+        elif intent == "clouds" and scene:
+            # the cloudiest date is the useful one to look at when the user asks about clouds
+            q = _quality(scene)
+            if q.get("available") and q["cloud_pct"] < 1 and q["per_date"]:
+                cloudiest = max(q["per_date"], key=lambda d: d["cloud_pct"])
+                if cloudiest["cloud_pct"] >= 1:
+                    scene = ctx["scene_id"] = cloudiest["scene_id"]
+                    actions = [{"type": "select_scene", "scene_id": scene}]
+                    q = _quality(scene)
+            cards.append(q)
+            actions.append({"type": "set_layer", "layer": "quality"})
+        elif intent in ("brief", "overview", "severity", "water") and scene:
+            b = brief.build(scene)
+            b["explain"] = {k: explain.TERMS[k]["practical"] for k in ("ndre", "robust_z", "ndci", "multitemporal", "scl")}
+            cards.append({"type": "brief", **b})
+            actions.append({"type": "set_layer", "layer": "ndci" if intent == "water" else "severity"})
+            if b.get("hotspots") and intent == "severity":
+                h = b["hotspots"][0]
+                actions.append({"type": "fly_to", "lon": h["lon"], "lat": h["lat"], "zoom": 15})
+        elif intent == "pixel" and r.get("lon") is not None:
+            actions.append({"type": "pick", "lon": r["lon"], "lat": r["lat"]})
+        elif intent == "trend":
+            if r.get("lon") is not None:
+                actions.append({"type": "pick", "lon": r["lon"], "lat": r["lat"]})
+            cards.append({"type": "explain", "key": "multitemporal", **explain.TERMS["multitemporal"]})
+        elif intent == "methane":
+            cards.append(_methane_card())
+            cards.append({"type": "explain", "key": "matched_filter", **explain.TERMS["matched_filter"]})
+        elif intent == "evaluation":
+            cards.append(_eval_card())
+        elif intent == "investigate":
+            actions.append({"type": "start_investigation", "task": message})
+    except Exception as e:  # a tool failure is reported, never hidden
+        cards.append({"type": "error", "message": f"{type(e).__name__}: {e}"})
+
+    facts = {"intent": intent, "context": _ctx_summary(ctx), "cards": cards}
+    reply = _phrase(intent, message, facts, ctx)
+    ctx["history"] = (ctx["history"] + [{"role": "user", "content": message}, {"role": "assistant", "content": reply}])[-20:]
+    return {"session_id": sid, "intent": intent, "router": router, "reply": reply, "cards": cards, "actions": actions,
+            "context": _context_card(ctx), "ms": round((time.perf_counter() - t0) * 1000, 1)}

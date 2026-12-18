@@ -5,8 +5,9 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Query
 
 from fastapi.responses import HTMLResponse, PlainTextResponse
+from pydantic import BaseModel
 
-from .. import brief
+from .. import brief, chat, explain
 from ..science import agriculture, temporal, water
 from ..science.confounders import classify
 from ..science.references import match, scene_references
@@ -24,9 +25,18 @@ def _clean(a):
 @router.get("/scenes")
 def list_scenes():
     return [
-        _json_safe({k: m.__dict__[k] for k in ("scene_id", "product", "instrument", "granule_id", "acquired", "bbox", "layers", "shape", "units")})
+        _json_safe(_with_virtual({k: m.__dict__[k] for k in ("scene_id", "product", "instrument", "granule_id", "acquired", "bbox", "layers", "shape", "units")}))
         for m in cache.list()
     ]
+
+
+def _with_virtual(d: dict) -> dict:
+    """Quality and crop-severity overlays exist for every Sentinel-2 date; tiles build them on first use."""
+    if d.get("instrument") == "Sentinel-2" and isinstance(d.get("layers"), list):
+        d["layers"] = list(d["layers"]) + [x for x in ("quality", "severity") if x not in d["layers"]]
+    elif isinstance(d.get("layers"), list) and "quality" not in d["layers"]:
+        d["layers"] = list(d["layers"]) + ["quality"]
+    return d
 
 
 def _json_safe(v):
@@ -43,7 +53,7 @@ def _json_safe(v):
 @router.get("/scenes/{scene_id}")
 def scene_meta(scene_id: str):
     try:
-        return _json_safe(dict(cache.get(scene_id).meta.__dict__))
+        return _json_safe(_with_virtual(dict(cache.get(scene_id).meta.__dict__)))
     except KeyError:
         raise HTTPException(404, "scene not found")
 
@@ -153,3 +163,20 @@ def brief_html(scene_id: str):
 @router.get("/brief/{scene_id}")
 def brief_json(scene_id: str):
     return jsonable(_brief(scene_id))
+
+class ChatIn(BaseModel):
+    message: str
+    session_id: str | None = None
+    context: dict | None = None
+
+
+@router.post("/chat")
+def chat_turn(body: ChatIn):
+    """Agent-first workspace: route → compute with tools → explain. Numbers come only from tools."""
+    return jsonable(chat.handle(body.session_id, body.message, body.context))
+
+
+@router.get("/methodology")
+def methodology():
+    return {"groups": [{"id": g, "title": t, "terms": [{"key": k, **v} for k, v in explain.TERMS.items() if v["group"] == g]}
+                       for g, t in explain.GROUPS]}
