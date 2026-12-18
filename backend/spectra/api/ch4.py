@@ -1,10 +1,13 @@
 """Methane plume API: regions, scenes, records, overlays and pixel reads.
 
 Everything is served from files written by `python -m scripts.ch4_build`; no model runs on a request.
+Only scenes listed in a region's index.json are served, so leftovers from older builds are never returned.
 """
 from __future__ import annotations
 
 import json
+import logging
+import math
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -16,8 +19,10 @@ from fastapi.responses import FileResponse
 from ..config import settings
 
 router = APIRouter(prefix="/api/ch4", tags=["methane"])
+log = logging.getLogger("spectra.ch4")
 _NAME = re.compile(r"^[a-z0-9_]+$")
 _GRAN = re.compile(r"^\d{8}T\d{6}_\d{7}_\d{3}$")
+STATUSES = ("confirmed", "candidate")
 
 
 def _root() -> Path:
@@ -39,13 +44,38 @@ def _check_gran(granule: str):
 
 
 @lru_cache(maxsize=16)
-def _index(region: str, mtime: float) -> dict:
-    return json.loads((_root() / region / "index.json").read_text())
+def _index(path: str, mtime: float) -> dict:
+    idx = json.loads(Path(path).read_text())
+    if not isinstance(idx, dict) or not isinstance(idx.get("scenes"), list):
+        raise ValueError("index.json has no scenes list")
+    return idx
 
 
 def index(region: str) -> dict:
     p = _region_dir(region) / "index.json"
-    return _index(region, p.stat().st_mtime)
+    try:
+        return _index(str(p), p.stat().st_mtime)
+    except (OSError, ValueError) as e:
+        raise HTTPException(500, f"methane index for {region} is unreadable ({e}); rebuild with scripts.ch4_build")
+
+
+def _scene_file(region: str, granule: str, suffix: str) -> Path:
+    """Path of one scene's output file; 404 unless the scene is in the index and the file exists."""
+    _check_gran(granule)
+    d = _region_dir(region)
+    if granule not in {s["granule"] for s in index(region)["scenes"]}:
+        raise HTTPException(404, "unknown scene")
+    p = d / f"{granule}.{suffix}"
+    if not p.exists():
+        raise HTTPException(404, "no overlay" if suffix.endswith(".png") else "unknown scene")
+    return p
+
+
+def _read_json(p: Path):
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError) as e:
+        raise HTTPException(500, f"{p.name} is unreadable ({e}); rebuild with scripts.ch4_build")
 
 
 @router.get("/regions")
@@ -53,13 +83,17 @@ def regions():
     out = []
     if _root().exists():
         for d in sorted(_root().iterdir()):
-            if (d / "index.json").exists():
-                idx = index(d.name)
-                sc = idx["scenes"]
-                out.append({"region": d.name, "scenes": len(sc), "records": sum(s["records"] for s in sc),
-                            "confirmed": sum(s["confirmed"] for s in sc),
-                            "bounds": [min(s["bounds"][0] for s in sc), min(s["bounds"][1] for s in sc),
-                                       max(s["bounds"][2] for s in sc), max(s["bounds"][3] for s in sc)] if sc else None})
+            if not (d.is_dir() and _NAME.match(d.name) and (d / "index.json").exists()):
+                continue
+            try:
+                sc = index(d.name)["scenes"]
+            except HTTPException as e:
+                log.warning("skipping methane region %s: %s", d.name, e.detail)
+                continue
+            out.append({"region": d.name, "scenes": len(sc), "records": sum(s["records"] for s in sc),
+                        "confirmed": sum(s["confirmed"] for s in sc),
+                        "bounds": [min(s["bounds"][0] for s in sc), min(s["bounds"][1] for s in sc),
+                                   max(s["bounds"][2] for s in sc), max(s["bounds"][3] for s in sc)] if sc else None})
     return out
 
 
@@ -71,10 +105,15 @@ def scenes(region: str):
 
 @router.get("/{region}/records")
 def region_records(region: str, status: str | None = None):
+    if status is not None and status not in STATUSES:
+        raise HTTPException(400, f"status must be one of {list(STATUSES)}")
     d = _region_dir(region)
     out = []
     for s in index(region)["scenes"]:
-        out += json.loads((d / f"{s['granule']}.records.json").read_text())
+        p = d / f"{s['granule']}.records.json"
+        if not p.exists():
+            raise HTTPException(500, f"records for {s['granule']} are missing; rebuild with scripts.ch4_build")
+        out += _read_json(p)
     if status:
         out = [r for r in out if r["status"] == status]
     return out
@@ -82,11 +121,7 @@ def region_records(region: str, status: str | None = None):
 
 @router.get("/{region}/{granule}/records")
 def scene_records(region: str, granule: str):
-    _check_gran(granule)
-    p = _region_dir(region) / f"{granule}.records.json"
-    if not p.exists():
-        raise HTTPException(404, "unknown scene")
-    return json.loads(p.read_text())
+    return _read_json(_scene_file(region, granule, "records.json"))
 
 
 @router.get("/{region}/{granule}/overlay/{kind}.png")
@@ -94,27 +129,27 @@ def overlay(region: str, granule: str, kind: str):
     _check_gran(granule)
     if kind not in ("prob", "mf"):
         raise HTTPException(400, "kind must be prob or mf")
-    p = _region_dir(region) / f"{granule}.{kind}.png"
-    if not p.exists():
-        raise HTTPException(404, "no overlay")
+    p = _scene_file(region, granule, f"{kind}.png")
     return FileResponse(p, media_type="image/png")
 
 
 @lru_cache(maxsize=8)
 def _pix(path: str, mtime: float) -> dict:
-    z = np.load(path)
-    return {k: z[k] for k in z.files}
+    with np.load(path) as z:   # load fully and close, so a rebuild can replace the file
+        return {k: z[k] for k in z.files}
 
 
 @router.get("/{region}/{granule}/pixel")
 def pixel(region: str, granule: str, lon: float, lat: float):
-    _check_gran(granule)
-    p = _region_dir(region) / f"{granule}.pix.npz"
-    if not p.exists():
-        raise HTTPException(404, "unknown scene")
-    z = _pix(str(p), p.stat().st_mtime)
+    if not (math.isfinite(lon) and math.isfinite(lat)):
+        raise HTTPException(400, "lon and lat must be finite numbers")
+    p = _scene_file(region, granule, "pix.npz")
+    try:
+        z = _pix(str(p), p.stat().st_mtime)
+    except (OSError, ValueError) as e:
+        raise HTTPException(500, f"{p.name} is unreadable ({e}); rebuild with scripts.ch4_build")
     a, b, c, d, e, f = [float(v) for v in z["transform"]]
-    col, row = int((lon - c) / a), int((lat - f) / e)
+    col, row = math.floor((lon - c) / a), math.floor((lat - f) / e)   # floor: just west/north of the grid is outside
     h, w = z["valid"].shape
     if not (0 <= row < h and 0 <= col < w):
         raise HTTPException(404, "outside scene")
