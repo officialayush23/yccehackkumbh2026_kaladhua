@@ -70,7 +70,7 @@ class Scene:
         return None
 
     def rc_to_lonlat(self, row: int, col: int) -> tuple[float, float]:
-        return (self._x0 + (col + 0.5) * self._dx, self._y0 + (row + 0.5) * self._dy)
+        return (float(self._x0 + (col + 0.5) * self._dx), float(self._y0 + (row + 0.5) * self._dy))
 
     def spectrum(self, row: int, col: int) -> np.ndarray:
         return np.asarray(self.cube[row, col, :], dtype=np.float32)
