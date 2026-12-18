@@ -51,7 +51,8 @@ foreach ($g in $granules) {
   if (-not (Test-Path "${prefix}_predicted.parquet")) {
     Write-Host "== MAPL-EMIT inference on $g"
     $t0 = Get-Date
-    & $py -m mapl.single_granule_inference --model_path $model --input_filepath (Join-Path $ch4 "EMIT_L1B_RAD_001_$g.nc") --output_filepath $prefix; Check "MAPL inference $g"
+    # low-memory EMIT loader (same arrays as MAPL's reader, ~4.5 GB peak instead of ~12 GB)
+    & $py (Join-Path $be "scripts\mapl_lowmem.py") --model_path $model --input_filepath (Join-Path $ch4 "EMIT_L1B_RAD_001_$g.nc") --output_filepath $prefix; Check "MAPL inference $g"
     "{0:N0}" -f ((Get-Date) - $t0).TotalSeconds | Out-File -Encoding ascii "${prefix}_seconds.txt"
   }
   & $py (Join-Path $be "scripts\mapl_to_mask.py") $prefix; Check "MAPL mask $g"
