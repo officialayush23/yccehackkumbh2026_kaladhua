@@ -22,10 +22,16 @@ import numpy as np
 
 from . import ch4_model
 
-RECORD_VERSION = "ch4rec-1"
+RECORD_VERSION = "ch4rec-2"
 SNR_MIN = 3.0          # strongest pixel in a patch must be >= 3 column-noise units
 VALID_MIN = 0.2        # scenes with < 20% usable AOI pixels give insufficient_data
 NEAR_PX = 2            # baseline patch within 2 px counts as agreement
+NASA_MATCH_KM = 10.0   # NASA plume metadata attached only if its peak lies within 10 km of the record
+
+
+def _km(lon1, lat1, lon2, lat2) -> float:
+    k = np.cos(np.radians((lat1 + lat2) / 2))
+    return float(np.hypot((lon1 - lon2) * 111.32 * k, (lat1 - lat2) * 110.57))
 
 
 def _sha(p: Path) -> str:
@@ -142,7 +148,10 @@ def build_scene(npz: Path, bundle_dir: Path, out_dir: Path, nasa_meta: dict | No
         if label is not None:
             rec["reference"] = {"source": "NASA EMIT L2B CH4PLM v002", "overlaps_nasa_plume": bool((label & m).any())}
             if nasa_meta and rec["reference"]["overlaps_nasa_plume"]:
-                rec["reference"]["nasa"] = nasa_meta
+                near = [q for q in nasa_meta.get("plumes", []) if q.get("lat") is not None and q.get("lon") is not None
+                        and _km(q["lon"], q["lat"], float(lon), float(lat)) <= NASA_MATCH_KM]
+                if near:
+                    rec["reference"]["nasa"] = {"plumes": sorted(near, key=lambda q: _km(q["lon"], q["lat"], float(lon), float(lat)))}
         records.append(rec)
     scene_status = "ok" if valid_share >= VALID_MIN else "insufficient_data"
     out_dir.mkdir(parents=True, exist_ok=True)

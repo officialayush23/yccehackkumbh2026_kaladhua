@@ -15,6 +15,13 @@ FEAT = {"mumbai": "feat", "delhi": "feat_delhi", "nagpur": "feat_nagpur"}
 PLM_META = r"D:\nagpur hacks\datasets\SDG-01\emit\ch4plm_v002"
 
 
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None  # NASA writes "NA" when it has no estimate
+
+
 def nasa_meta_by_day() -> dict:
     """NASA's own plume metadata (max concentration, wind, emission estimate), keyed by date, for reference only."""
     out = {}
@@ -22,11 +29,11 @@ def nasa_meta_by_day() -> dict:
         p = json.loads(Path(f).read_text())["features"][0]["properties"]
         day = p["UTC Time Observed"][:10].replace("-", "")
         out.setdefault(day, {"plumes": []})["plumes"].append({
-            "plume_id": p.get("Plume ID"), "max_ppm_m": p.get("Max Plume Concentration (ppm m)"),
-            "emission_kg_h": p.get("Emissions Rate Estimate (kg/hr)"),
-            "emission_uncertainty_kg_h": p.get("Emissions Rate Estimate Uncertainty (kg/hr)"),
-            "wind_m_s": p.get("Wind Speed (m/s)"),
-            "lat": p.get("Latitude of max concentration"), "lon": p.get("Longitude of max concentration")})
+            "plume_id": p.get("Plume ID"), "max_ppm_m": _num(p.get("Max Plume Concentration (ppm m)")),
+            "emission_kg_h": _num(p.get("Emissions Rate Estimate (kg/hr)")),
+            "emission_uncertainty_kg_h": _num(p.get("Emissions Rate Estimate Uncertainty (kg/hr)")),
+            "wind_m_s": _num(p.get("Wind Speed (m/s)")),
+            "lat": _num(p.get("Latitude of max concentration")), "lon": _num(p.get("Longitude of max concentration"))})
     return out
 
 
