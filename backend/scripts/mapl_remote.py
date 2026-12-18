@@ -32,8 +32,8 @@ def main() -> int:
 
     fn = modal.Function.from_name("spectra-mapl", "run_granule")
     t0 = time.time()
-    # granules run in parallel containers
-    for g, files in zip(todo, fn.map(todo, return_exceptions=True)):
+    results = list(fn.map(todo, return_exceptions=True))  # granules run in parallel containers
+    for g, files in zip(todo, results):
         if isinstance(files, Exception):
             print(f"{g}: FAILED on Modal: {files}", file=sys.stderr)
             continue
