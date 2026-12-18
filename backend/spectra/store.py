@@ -56,6 +56,9 @@ class Scene:
         self.root = root
         self.meta = SceneMeta.load(root / "meta.json")
         self.cube = np.load(root / "cube.npy", mmap_mode="r")
+        unc_path = root / "unc.npy"
+        self.unc = np.load(unc_path, mmap_mode="r") if unc_path.exists() else None
+        self.ch4 = {n: np.load(root / f"{n}.npy", mmap_mode="r") for n in ("ch4", "ch4_ref", "ch4_unc", "ch4_sens") if (root / f"{n}.npy").exists()}
         mask_path = root / "mask.npy"
         self.mask = np.load(mask_path, mmap_mode="r") if mask_path.exists() else None
         gt = self.meta.geotransform

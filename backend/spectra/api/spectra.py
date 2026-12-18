@@ -60,6 +60,7 @@ def pixel(scene_id: str, lon: float = Query(...), lat: float = Query(...), compa
     ok = usable_bands(wl, sc.meta.good_bands)
     shown = np.where(ok, spec, np.nan)
     qflag = int(sc.mask[r, c]) if sc.mask is not None else None
+    unc = np.asarray(sc.unc[r, c, :], dtype=np.float32) if sc.unc is not None else None
 
     out = {
         "scene_id": scene_id,
@@ -72,6 +73,8 @@ def pixel(scene_id: str, lon: float = Query(...), lat: float = Query(...), compa
         "wavelengths": sc.meta.wavelengths,
         "values": _clean(shown),
         "masked_bands": int((~ok).sum()),
+        "uncertainty": _clean(np.where(ok, unc, np.nan)) if unc is not None else None,
+        "uncertainty_source": "EMIT L2A reflectance uncertainty (1σ, per band)" if unc is not None else None,
         "quality_flag": qflag,
     }
     if "reflectance" in sc.meta.units.lower() or sc.meta.product.startswith("EMITL2A") or sc.meta.instrument == "Sentinel-2":
@@ -81,6 +84,10 @@ def pixel(scene_id: str, lon: float = Query(...), lat: float = Query(...), compa
             out["agriculture"] = agriculture.emit_features(shown, wl)
         elif cls["class"] == "water":
             out["water"] = water.emit_features(shown, wl)
+
+    if sc.ch4:
+        out["methane"] = {k: (None if not np.isfinite(float(v[r, c])) else round(float(v[r, c]), 2)) for k, v in sc.ch4.items()}
+        out["methane"]["units"] = "ppm·m"
 
     refs = scene_references(sc)
     if refs:
