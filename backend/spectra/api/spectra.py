@@ -4,7 +4,10 @@ from __future__ import annotations
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query
 
-from ..science import agriculture, water
+from fastapi.responses import HTMLResponse, PlainTextResponse
+
+from .. import brief
+from ..science import agriculture, temporal, water
 from ..science.confounders import classify
 from ..science.references import match, scene_references
 from ..science.spectral import usable_bands
@@ -116,3 +119,37 @@ def pixel(scene_id: str, lon: float = Query(...), lat: float = Query(...), compa
 
     out["latency_ms"] = {"read": t_read, "total_server": t.ms}
     return jsonable(out)
+
+
+@router.get("/spectra/series")
+def series(lon: float = Query(...), lat: float = Query(...), instrument: str = "Sentinel-2"):
+    """Temporal change at one point: indices on every ingested date, deltas, severity, multi-date differencing, lead time vs RGB."""
+    t = Timer()
+    out = temporal.pixel_series(lon, lat, instrument)
+    out["latency_ms"] = t.ms
+    return jsonable(out)
+
+
+def _brief(scene_id: str):
+    try:
+        return brief.build(scene_id)
+    except KeyError:
+        raise HTTPException(404, "scene not found")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@router.get("/brief/{scene_id}.md", response_class=PlainTextResponse)
+def brief_md(scene_id: str):
+    return brief.markdown(_brief(scene_id))
+
+
+@router.get("/brief/{scene_id}.html", response_class=HTMLResponse)
+def brief_html(scene_id: str):
+    b = _brief(scene_id)
+    return brief.to_html(brief.markdown(b), f"SPECTRA district brief {b['date']}")
+
+
+@router.get("/brief/{scene_id}")
+def brief_json(scene_id: str):
+    return jsonable(_brief(scene_id))

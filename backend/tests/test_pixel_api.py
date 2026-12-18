@@ -67,3 +67,11 @@ def test_scene_meta_with_nan_nodata_is_valid_json():
     r = c.get("/api/scenes/fixture")
     assert r.status_code == 200 and r.json()["nodata"] is None
     assert c.get("/api/scenes").status_code == 200
+
+
+def test_series_and_brief_need_sentinel2():
+    c = TestClient(app)
+    r = c.get("/api/spectra/series", params={"lon": 79.01, "lat": 21.19})
+    assert r.status_code == 200 and isinstance(r.json()["series"], list)
+    assert c.get("/api/brief/fixture.md").status_code == 422  # EMIT fixture: briefs are built from Sentinel-2 dates
+    assert c.get("/api/brief/nope.md").status_code == 404
