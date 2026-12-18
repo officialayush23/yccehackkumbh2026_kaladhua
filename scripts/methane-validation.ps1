@@ -43,11 +43,15 @@ try {
   & $py -m scripts.make_ch4_target --empirical --l1b "data\ch4\EMIT_L1B_RAD_001_20260526T075740_2614605_007.nc" --l2b "data\ch4\EMIT_L2B_CH4ENH_002_20260526T075740_2614605_007.tif"
   if ($LASTEXITCODE -ne 0) { throw "CH4 target calibration failed" }
   }
+  # MAPL-EMIT comparison is included automatically once scripts\mapl-run.ps1 has produced its masks
+  $mp = "data\mapl\MAPL_20260402T045251_2609203_002"
+  $mapl = if (Test-Path "${mp}_plumes.npy") { "--mapl", $mp } else { @() }
   & $py -m scripts.eval_methane `
     --calib-l1b "data\ch4\EMIT_L1B_RAD_001_20260526T075740_2614605_007.nc" --calib-enh "data\ch4\EMIT_L2B_CH4ENH_002_20260526T075740_2614605_007.tif" `
     --calib-plm "data\ch4\EMIT_L2B_CH4PLM_002_20260526T075740_005727.tif" "data\ch4\EMIT_L2B_CH4PLM_002_20260526T075740_005728.tif" `
     --l1b "data\ch4\EMIT_L1B_RAD_001_20260402T045251_2609203_002.nc" --enh "data\ch4\EMIT_L2B_CH4ENH_002_20260402T045251_2609203_002.tif" `
     --plm "data\ch4\EMIT_L2B_CH4PLM_002_20260402T045251_005394.tif" "data\ch4\EMIT_L2B_CH4PLM_002_20260402T045251_005395.tif" `
+    $mapl `
     --out "data\methane_eval.json"
   if ($LASTEXITCODE -ne 0) { throw "methane evaluation failed" }
 } finally { Pop-Location }

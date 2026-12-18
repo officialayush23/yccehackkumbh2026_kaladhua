@@ -18,6 +18,7 @@ Updated 18 Dec 2026, 16:45 IST. Tick items as they are done.
 | # | Item | Who | How |
 |---|---|---|---|
 | 1 | Methane rerun with smoothing + threshold chosen on the calibration granule | laptop | `scripts\run-all.ps1` step 4 |
+| 1b | MAPL-EMIT (Google/JPL deep-learning model) run locally on the same scenes, scored the same way | laptop | `run-all.ps1` step 4 (`scripts\mapl-run.ps1`) |
 | 2 | Restore Sentinel-2 sections of EVAL_REPORT.md (laptop has no S2 scenes yet) | laptop | `run-all.ps1` steps 2–3, 6 |
 | 3 | Pixel latency benchmark on the laptop (report section 4 is empty) | laptop | `run-all.ps1` step 5 |
 | 4 | Commit the full report | laptop | `run-all.ps1` step 7 |

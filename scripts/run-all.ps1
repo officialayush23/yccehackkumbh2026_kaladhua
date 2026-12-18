@@ -25,8 +25,10 @@ try {
   Step 3 "ESA WorldCover labels for every scene"
   & $py -c "from spectra.config import settings; from spectra.ingest import worldcover; [worldcover.attach(d.name) for d in settings.scenes_dir.iterdir() if (d/'meta.json').exists() and not (d/'worldcover.npy').exists()]; print('worldcover ok')"; Check "WorldCover"
 
-  Step 4 "Methane validation vs NASA (downloads resume; matched filter cached)"
+  Step 4 "Methane: MAPL-EMIT deep-learning model, then validation vs NASA (downloads resume; results cached)"
   Pop-Location
+  & powershell -ExecutionPolicy Bypass -File (Join-Path $root "scripts\mapl-run.ps1")
+  if ($LASTEXITCODE -ne 0) { Write-Warning "MAPL-EMIT step failed; continuing with SPECTRA's own detector only" }
   & powershell -ExecutionPolicy Bypass -File (Join-Path $root "scripts\methane-validation.ps1"); Check "methane validation"
   Push-Location $be
 
