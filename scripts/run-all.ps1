@@ -30,10 +30,18 @@ try {
   Step 3 "ESA WorldCover labels for every scene"
   & $py -c "from spectra.config import settings; from spectra.ingest import worldcover; [worldcover.attach(d.name) for d in settings.scenes_dir.iterdir() if (d/'meta.json').exists() and not (d/'worldcover.npy').exists()]; print('worldcover ok')"; Check "WorldCover"
 
-  Step 4 "Methane: MAPL-EMIT deep-learning model, then validation vs NASA (downloads resume; results cached)"
+  Step 4 "Methane: MAPL-EMIT on the Modal GPU service, then validation vs NASA (downloads resume; results cached)"
+  $env:PYTHONWARNINGS = "ignore"
+  $ErrorActionPreference = "Continue"
+  & $py -m scripts.mapl_remote 20260402T045251_2609203_002 20260526T075740_2614605_007
+  $maplOk = ($LASTEXITCODE -eq 0)
+  $ErrorActionPreference = "Stop"
   Pop-Location
-  & powershell -ExecutionPolicy Bypass -File (Join-Path $root "scripts\mapl-run.ps1")
-  if ($LASTEXITCODE -ne 0) { Write-Warning "MAPL-EMIT step failed; continuing with SPECTRA's own detector only" }
+  if (-not $maplOk) {
+    Write-Warning "Modal MAPL service unavailable (run scripts\modal-setup.ps1 once); trying the local CPU path"
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $root "scripts\mapl-run.ps1")
+    if ($LASTEXITCODE -ne 0) { Write-Warning "MAPL-EMIT step failed; continuing with SPECTRA's own detector only" }
+  }
   & powershell -ExecutionPolicy Bypass -File (Join-Path $root "scripts\methane-validation.ps1"); Check "methane validation"
   Push-Location $be
 
