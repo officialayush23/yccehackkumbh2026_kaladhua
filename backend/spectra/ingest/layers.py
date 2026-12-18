@@ -94,3 +94,27 @@ def write_rgb_cog(scene_id: str):
     write_composite(scene_id, "rgb", RGB_NM)
     write_composite(scene_id, "falsecolor", FALSE_NM)
     write_composite(scene_id, "swir", SWIR_NM)
+
+
+def _nd_fn(a_nm: float, b_nm: float):
+    def fn(blk, wl):
+        a, b = blk[..., band_index(wl, a_nm)], blk[..., band_index(wl, b_nm)]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return (a - b) / (a + b)
+
+    return fn
+
+
+MISSION_INDICES = {
+    "ndvi": (860.0, 665.0),
+    "ndre": (790.0, 720.0),  # S2: B07/B05 nearest
+    "ndmi": (860.0, 1610.0),
+    "ndci": (705.0, 665.0),
+    "ndti": (665.0, 560.0),
+    "mndwi": (560.0, 1610.0),
+}
+
+
+def write_mission_indices(scene_id: str):
+    for name, (a, b) in MISSION_INDICES.items():
+        write_index(scene_id, name, _nd_fn(a, b))

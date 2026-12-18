@@ -41,11 +41,16 @@ def search(short_name: str, bbox: tuple[float, float, float, float], start: str,
     )
 
 
+SKIP_PARTS = ("_UNC_",)  # uncertainty cubes are ~1.8 GB each and unused here
+
+
 def download(results, dest: Path | None = None) -> list[Path]:
+    """Download only the files we use (skips the uncertainty cube)."""
     import earthaccess
 
     dest = dest or settings.raw_dir
-    return [Path(p) for p in earthaccess.download(results, str(dest))]
+    urls = [u for r in results for u in r.data_links() if not any(p in u for p in SKIP_PARTS)]
+    return [Path(p) for p in earthaccess.download(urls, str(dest))]
 
 
 def _granule_id(path: Path) -> str:
@@ -181,6 +186,7 @@ def main():
     ap.add_argument("--end", required=True)
     ap.add_argument("--index", type=int, default=0, help="which search result to ingest")
     ap.add_argument("--crop", action="store_true", help="crop ortho grid to bbox")
+    ap.add_argument("--cleanup", action="store_true", help="delete raw .nc files after ingest")
     args = ap.parse_args()
 
     login()
@@ -197,6 +203,12 @@ def main():
     sid = orthorectify(main_nc, var, bbox=tuple(args.bbox) if args.crop else None, mask_path=mask_nc, dtype=dtype)
     if var == "reflectance":
         write_rgb_cog(sid)
+        from .layers import write_mission_indices
+
+        write_mission_indices(sid)
+    if args.cleanup:
+        for p in files:
+            p.unlink(missing_ok=True)
     print("ingested", sid)
 
 
