@@ -273,8 +273,12 @@ export function WorkspacePage() {
   const sceneRef = React.useRef(scene); sceneRef.current = scene
 
   React.useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }) }, [msgs])
+  // React's dev mode runs mount effects twice; the ref makes the greeting go out once
+  const greeted = React.useRef(false)
   React.useEffect(() => {
-    if (msgs.length === 0) send("hi", true)
+    if (greeted.current) return
+    greeted.current = true
+    send("hi", true)
   }, [])
 
   const fly = (lon: number, lat: number, zoom = 15) => mapRef.current?.flyTo({ center: [lon, lat], zoom, duration: 900 })
@@ -384,13 +388,18 @@ export function WorkspacePage() {
           </div>
         </div>
         {/* timeline: every ingested date */}
-        <div className="flex gap-1 overflow-x-auto rounded-full bg-card p-1">
-          {s2.map((s) => (
-            <button key={s.scene_id} onClick={() => setSceneId(s.scene_id)}
-              className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] tabular-nums ${scene?.scene_id === s.scene_id ? "bg-foreground text-background" : "text-ink-2 hover:bg-(--soft)"}`}>
-              {s.acquired.slice(5, 10)}
-            </button>
-          ))}
+        <div className="flex items-center gap-1 overflow-x-auto rounded-full bg-card p-1">
+          <span className="shrink-0 px-2.5 text-[11px] text-ink-3">Sentinel-2 passes {s2[0]?.acquired.slice(0, 4)}</span>
+          {s2.map((s) => {
+            const d = new Date(s.acquired)
+            return (
+              <button key={s.scene_id} onClick={() => setSceneId(s.scene_id)}
+                title={`Satellite photo taken ${d.toDateString()}`}
+                className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] tabular-nums ${scene?.scene_id === s.scene_id ? "bg-foreground text-background" : "text-ink-2 hover:bg-(--soft)"}`}>
+                {d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+              </button>
+            )
+          })}
         </div>
       </section>
 
