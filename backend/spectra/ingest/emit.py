@@ -102,7 +102,7 @@ def _granule_id(path: Path) -> str:
 
 
 def _acq_time(gid: str) -> str:
-    m = re.search(r"_(\d{8}T\d{6})_", gid)
+    m = re.search(r"_(\d{8}T\d{6})(?:_|$)", gid)  # L2A RFL ids end at the timestamp
     if not m:
         return ""
     s = m.group(1)

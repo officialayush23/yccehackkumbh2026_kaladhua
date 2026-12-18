@@ -20,22 +20,27 @@ CLASSES = {10: "tree", 20: "shrub", 30: "grass", 40: "cropland", 50: "built_up",
            80: "water", 90: "wetland", 95: "mangrove", 100: "moss"}
 
 
-def attach(scene_id: str) -> str:
+def _stac_hrefs(bbox) -> list[str]:
     import planetary_computer as pc
     import pystac_client
 
+    cat = pystac_client.Client.open("https://planetarycomputer.microsoft.com/api/stac/v1", modifier=pc.sign_inplace)
+    return [i.assets["map"].href for i in cat.search(collections=["esa-worldcover"], bbox=bbox).items() if "2021" in i.id]
+
+
+def attach(scene_id: str, sources: list[str] | None = None) -> str:
+    """sources: local WorldCover 2021 rasters (any CRS) to use instead of the Planetary Computer tiles."""
     root = settings.scenes_dir / scene_id
     meta = SceneMeta.load(root / "meta.json")
-    cat = pystac_client.Client.open("https://planetarycomputer.microsoft.com/api/stac/v1", modifier=pc.sign_inplace)
-    items = [i for i in cat.search(collections=["esa-worldcover"], bbox=meta.bbox).items() if "2021" in i.id]
-    if not items:
+    hrefs = sources or _stac_hrefs(meta.bbox)
+    if not hrefs:
         raise RuntimeError("no WorldCover tile covers this scene")
     rows, cols = meta.shape[:2]
     gt = meta.geotransform
     dst_t = Affine(gt[1], gt[2], gt[0], gt[4], gt[5], gt[3])
     out = np.zeros((rows, cols), np.uint8)
-    for it in items:  # a scene can straddle two 3x3 degree tiles
-        with rasterio.open(it.assets["map"].href) as src, WarpedVRT(
+    for href in hrefs:  # a scene can straddle two 3x3 degree tiles
+        with rasterio.open(href) as src, WarpedVRT(
             src, crs=meta.crs, transform=dst_t, width=cols, height=rows, resampling=Resampling.mode
         ) as vrt:
             a = vrt.read(1)
