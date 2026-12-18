@@ -131,12 +131,18 @@ SEVERITY_COLORS = {1: (46, 125, 50), 2: (253, 216, 53), 3: (245, 124, 0), 4: (19
 
 
 def _write_rgb(scene_id: str, name: str, rgb: np.ndarray) -> str:
+    """Written under a temporary name and swapped in whole, so a reader never opens a half-written file."""
+    import os
+    import uuid
+
     root = settings.scenes_dir / scene_id
     meta = SceneMeta.load(root / "meta.json")
     path = root / f"{name}.tif"
-    with rasterio.open(path, "w", **_profile(meta, 3, "uint8")) as dst:
+    tmp = root / f".{name}.{uuid.uuid4().hex[:8]}.tmp.tif"
+    with rasterio.open(tmp, "w", **_profile(meta, 3, "uint8")) as dst:
         dst.write(np.moveaxis(rgb, 2, 0))
-    _finish_cog(path)
+    _finish_cog(tmp)
+    os.replace(tmp, path)
     return str(path)
 
 
@@ -161,3 +167,37 @@ def write_severity(scene_id: str) -> str:
 
 
 VIRTUAL_LAYERS = {"quality": write_quality, "severity": write_severity}
+
+_build_lock = __import__("threading").Lock()
+
+
+def ensure_layer(scene_id: str, layer: str) -> bool:
+    """Build a derived overlay once, even when the map asks for many tiles at the same moment."""
+    path = settings.scenes_dir / scene_id / f"{layer}.tif"
+    if path.exists():
+        return True
+    if layer not in VIRTUAL_LAYERS:
+        return False
+    with _build_lock:
+        if not path.exists():  # another request may have built it while this one waited
+            VIRTUAL_LAYERS[layer](scene_id)
+    return path.exists()
+
+
+def prebuild_all() -> None:
+    """Build every scene's quality and severity overlay in the background when the engine starts."""
+    import logging
+
+    log = logging.getLogger("spectra.layers")
+    for root in sorted(settings.scenes_dir.glob("*")):
+        if not (root / "meta.json").exists():
+            continue
+        for layer in ("quality", "severity"):
+            if layer == "quality" and not (root / "mask.npy").exists():
+                continue
+            if layer == "severity" and not (root / "scl.npy").exists():
+                continue
+            try:
+                ensure_layer(root.name, layer)
+            except Exception as e:
+                log.warning("could not build %s for %s: %s", layer, root.name, e)

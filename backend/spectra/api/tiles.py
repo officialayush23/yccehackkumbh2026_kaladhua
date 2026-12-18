@@ -8,7 +8,7 @@ from rio_tiler.errors import TileOutsideBounds
 from rio_tiler.io import Reader
 
 from ..config import settings
-from ..ingest.layers import VIRTUAL_LAYERS
+from ..ingest.layers import ensure_layer
 
 router = APIRouter(prefix="/tiles", tags=["tiles"])
 
@@ -31,9 +31,9 @@ def _tile(path: str, z: int, x: int, y: int, layer: str) -> bytes:
 @router.get("/{scene_id}/{layer}/{z}/{x}/{y}.png")
 def tile(scene_id: str, layer: str, z: int, x: int, y: int):
     path = settings.scenes_dir / scene_id / f"{layer}.tif"
-    if not path.exists() and layer in VIRTUAL_LAYERS:
-        try:  # quality and severity overlays are built on first use (a fraction of a second)
-            VIRTUAL_LAYERS[layer](scene_id)
+    if not path.exists():
+        try:  # quality and severity overlays: built once, under a lock, if the startup prebuild has not reached them yet
+            ensure_layer(scene_id, layer)
         except Exception as e:
             raise HTTPException(404, f"layer could not be built: {e}")
     if not path.exists():

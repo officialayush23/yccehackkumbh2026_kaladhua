@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import sys
 
-from fastapi import FastAPI
+import logging
+import threading
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from . import agent, data, evaluation, spectra, tiles
 
@@ -14,6 +18,22 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def _any_error(request: Request, exc: Exception):
+    """An engine error reaches the app as a readable message (with CORS headers), never as 'Failed to fetch'."""
+    logging.getLogger("spectra").exception("unhandled error on %s", request.url.path)
+    return JSONResponse(status_code=500, content={"detail": f"{type(exc).__name__}: {exc}"})
+
+
+@app.on_event("startup")
+def _prebuild():
+    from ..ingest.layers import prebuild_all
+
+    threading.Thread(target=prebuild_all, daemon=True, name="prebuild-layers").start()
+
+
 app.include_router(spectra.router)
 app.include_router(tiles.router)
 app.include_router(agent.router)
@@ -49,7 +69,7 @@ def _peak_rss_mb() -> float | None:
 
 
 @app.get("/health")
-def health():
+async def health():  # on the event loop, so it answers even when every worker thread is busy
     rss = _peak_rss_mb()
     return {"ok": True, "peak_rss_mb": round(rss, 1) if rss is not None else None}
 
