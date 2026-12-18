@@ -1,5 +1,7 @@
 # SPECTRA status tracker
 
+See `docs/HANDOFF.md` for rules, the handbook checklist and the full next-steps list.
+
 Updated 18 Dec 2026, 16:45 IST. Tick items as they are done.
 
 ## Done
