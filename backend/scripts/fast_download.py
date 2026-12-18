@@ -22,8 +22,13 @@ CHUNK = 1 << 20
 
 def resolve(url: str, token: str) -> tuple[str, int]:
     """Follow Earthdata's redirect to the signed bucket URL and get the total size."""
+    from urllib.parse import urlparse
+
     s = requests.Session()
-    r = s.get(url, headers={"Authorization": f"Bearer {token}", "Range": "bytes=0-0"}, allow_redirects=True, stream=True, timeout=60)
+    headers = {"Range": "bytes=0-0"}
+    if urlparse(url).hostname.endswith("earthdatacloud.nasa.gov") or urlparse(url).hostname.endswith("earthdata.nasa.gov"):
+        headers["Authorization"] = f"Bearer {token}"  # only ever sent to NASA; dropped on redirect to the bucket
+    r = s.get(url, headers=headers, allow_redirects=True, stream=True, timeout=60)
     r.raise_for_status()
     total = int(r.headers["Content-Range"].split("/")[-1])
     final = r.url
