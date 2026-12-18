@@ -5,13 +5,13 @@ import { Columns2Icon, CrosshairIcon, FileTextIcon, SquareIcon } from "lucide-re
 import { MapView } from "@/components/map-view"
 import { SpectrumChart, type Trace } from "@/components/spectrum-chart"
 import { TemporalPanel } from "@/components/temporal-panel"
-import { DocFrame } from "@/components/doc-frame"
+import { BriefView } from "@/components/brief-view"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { api, briefUrl, type PixelResponse, type References, type SeriesResponse } from "@/lib/api"
+import { api, type Brief, type PixelResponse, type References, type SeriesResponse } from "@/lib/api"
 import { sceneLabel, useScenes } from "@/lib/scenes"
 
 const CLASS_STYLE: Record<string, { variant: any; label: string }> = {
@@ -62,6 +62,8 @@ export function ExplorePage() {
   const [refs, setRefs] = React.useState<References>()
   const [series, setSeries] = React.useState<SeriesResponse>()
   const [showBrief, setShowBrief] = React.useState(false)
+  const [briefData, setBriefData] = React.useState<Brief>()
+  React.useEffect(() => { if (showBrief && scene) api.brief(scene.scene_id).then(setBriefData).catch(() => setShowBrief(false)) }, [showBrief, scene?.scene_id])
   const [showRefs, setShowRefs] = React.useState<string[]>([])
   const ctrl = React.useRef<AbortController | undefined>(undefined)
   const left = React.useRef<maplibregl.Map | undefined>(undefined)
@@ -124,7 +126,13 @@ export function ExplorePage() {
 
   return (
     <div className="grid grid-cols-1 gap-(--space-grid) xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-      {showBrief ? <DocFrame url={briefUrl(scene.scene_id, "html")} title={`District brief · ${sceneLabel(scene)}`} onClose={() => setShowBrief(false)} /> : null}
+      {showBrief ? (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={() => setShowBrief(false)}>
+          <div className="h-full w-[640px] overflow-y-auto bg-background p-4" onClick={(e) => e.stopPropagation()}>
+            {briefData ? <BriefView b={briefData} /> : <div className="p-6 text-[13px] text-ink-3">Computing the brief from the cubes…</div>}
+          </div>
+        </div>
+      ) : null}
       <Card className="min-h-[640px]">
         <CardHeader>
           <CardTitle className="text-[17px]">{sceneLabel(scene)}</CardTitle>
