@@ -14,3 +14,4 @@ data/
 .DS_Store
 backend/eval_results.json
 backend/data/
+app/src-tauri/gen/
