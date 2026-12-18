@@ -130,7 +130,11 @@ def run_methane(scene_id: str) -> dict:
         return {"engine": "methane", "scene_id": scene_id, "status": "no_enhancement_layer",
                 "hint": "run scripts/run_methane.py on the L1B granule"}
     enh = np.load(p, mmap_mode="r")
-    _, plumes, stats = segment_plumes(np.asarray(enh))
+    root = settings.scenes_dir / scene_id
+    unc = np.load(root / "ch4_unc.npy") if (root / "ch4_unc.npy").exists() else None
+    sens = np.load(root / "ch4_sens.npy") if (root / "ch4_sens.npy").exists() else None
+    _, plumes, stats = segment_plumes(np.asarray(enh), unc=unc, sens=sens)
+    stats["uncertainty_aware"] = unc is not None
     sc = cache.get(scene_id)
     for pl in plumes:
         pl["centroid_lonlat"] = sc.rc_to_lonlat(int(pl["centroid_rc"][0]), int(pl["centroid_rc"][1]))

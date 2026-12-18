@@ -74,12 +74,22 @@ def run_swath(nc_path: Path, k_full: np.ndarray | None = None, col_block: int = 
     return enh, {"algorithm": "column-wise matched filter", "version": ALGO_VERSION, "window_nm": WINDOW_NM, "bands": int(sel.sum())}
 
 
-def segment_plumes(enh: np.ndarray, sigma_thresh: float = 3.0, min_pixels: int = 6, bright_mask=None):
-    """Robust threshold + connected components. Returns (labels, plumes[])."""
+def segment_plumes(enh: np.ndarray, sigma_thresh: float = 3.0, min_pixels: int = 6, bright_mask=None,
+                   unc: np.ndarray | None = None, sens: np.ndarray | None = None, snr_min: float = 2.0, sens_min: float = 0.5):
+    """Robust threshold + connected components, uncertainty-aware when NASA L2B layers exist.
+
+    A pixel is a candidate only if enh > median + sigma*MAD AND (when given)
+    enh / uncertainty >= snr_min AND sensitivity >= sens_min.
+    """
     v = enh[np.isfinite(enh)]
     med = np.median(v)
     mad = np.median(np.abs(v - med)) * 1.4826
     cand = np.nan_to_num(enh, nan=-np.inf) > med + sigma_thresh * mad
+    if unc is not None:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            cand &= np.nan_to_num(enh / unc, nan=0) >= snr_min
+    if sens is not None:
+        cand &= np.nan_to_num(sens, nan=0) >= sens_min
     if bright_mask is not None:
         cand &= ~bright_mask
     cand = ndimage.binary_opening(cand, iterations=1)
@@ -96,6 +106,7 @@ def segment_plumes(enh: np.ndarray, sigma_thresh: float = 3.0, min_pixels: int =
             "pixels": int(m.sum()),
             "max_ppm_m": float(np.nanmax(enh[m])),
             "mean_ppm_m": float(np.nanmean(enh[m])),
+            "mean_uncertainty_ppm_m": float(np.nanmean(unc[m])) if unc is not None else None,
             "centroid_rc": [float(rr.mean()), float(cc.mean())],
         })
     return labels, plumes, {"median": float(med), "mad": float(mad), "threshold": float(med + sigma_thresh * mad)}
