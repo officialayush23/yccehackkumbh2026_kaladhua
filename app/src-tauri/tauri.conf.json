@@ -10,10 +10,29 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "SPECTRA — Orbital Planet Health Monitor", "width": 1440, "height": 900, "minWidth": 1100, "minHeight": 700 }],
+    "windows": [
+      {
+        "title": "SPECTRA \u2014 Orbital Planet Health Monitor",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1100,
+        "minHeight": 700,
+        "label": "main"
+      }
+    ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: http://127.0.0.1:8765 https://*.openstreetmap.org https:; connect-src 'self' http://127.0.0.1:8765 https:; style-src 'self' 'unsafe-inline'; worker-src blob:"
+      "csp": "default-src 'self'; img-src 'self' data: blob: http://127.0.0.1:8765 https://*.openstreetmap.org; connect-src 'self' http://127.0.0.1:8765 https://*.openstreetmap.org; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src blob:; script-src 'self' 'unsafe-eval'"
     }
   },
-  "bundle": { "active": true, "targets": "all", "icon": [] }
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
 }
