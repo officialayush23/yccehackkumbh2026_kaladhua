@@ -45,7 +45,7 @@ TERMS: dict[str, dict] = {
         "formula": "Sentinel-2 B11 (1610 nm), B12 (2190 nm); EMIT has ~150 SWIR bands",
         "measures": "Leaf and soil water absorb strongly at 1450 and 1940 nm and around them. Methane absorbs in narrow lines near 2300 nm.",
         "practical": "SWIR tells you whether a crop is drying out (water stress), separates water from land, and is the only place methane is visible from space.",
-        "pitfalls": "Bands at 1350–1450 and 1800–1950 nm are blanked by water vapour in the air; those EMIT bands are greyed out and never used.",
+        "pitfalls": "Bands at 1340–1450, 1790–1960 and above 2450 nm are dominated by water vapour in the air; those EMIT bands are marked unusable and greyed out in every chart.",
     },
     "ndvi": {
         "name": "NDVI, Normalized Difference Vegetation Index", "group": "agriculture",

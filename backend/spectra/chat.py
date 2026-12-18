@@ -48,7 +48,8 @@ brief (district brief/report), clouds (clouds/shadows/quality/data gaps), severi
 pixel (a specific lon/lat point), trend (change over time / compare dates), explain (what is NDRE/SWIR/etc),
 methane (methane plumes/leaks), water (lakes/algae/bloom/turbidity), evaluation (accuracy/validation/how good),
 investigate (a multi-step analysis the user wants run end to end), scenes (which dates/data are available).
-Never invent numbers."""
+Messages may be in English, Hindi, Marathi or Hinglish. date must be YYYY-MM-DD or null. lon is east-west (India 68-98),
+lat is north-south (India 6-37). Never invent numbers."""
 
 PHRASE_SYSTEM = """You are SPECTRA's analyst. Explain the FACTS to a district officer in 2-4 short sentences:
 what was found, what it means on the ground, what to do next. Use ONLY numbers that appear in FACTS.
@@ -74,16 +75,32 @@ def _route_llm(msg: str, ctx: dict) -> dict | None:
     try:
         from .agent.llm import _json
         r = c.chat.completions.create(
-            model=settings.llm_model, temperature=0, max_tokens=400,
+            model=settings.llm_model, temperature=0, max_tokens=800,
             messages=[{"role": "system", "content": ROUTER_SYSTEM},
                       {"role": "user", "content": f"CONTEXT: {json.dumps(_ctx_summary(ctx))}\nMESSAGE: {msg}"}],
             response_format={"type": "json_schema", "json_schema": {"name": "route", "strict": True, "schema": ROUTER_SCHEMA}},
             extra_body={"reasoning_effort": "low"},
         )
-        out = _json(r.choices[0].message.content)
-        return out if out.get("intent") in INTENTS else None
+        out = _json(r.choices[0].message.content or "")
+        return _clean(out, msg) if out.get("intent") in INTENTS else None
     except Exception:
         return None
+
+
+def _clean(r: dict, msg: str) -> dict:
+    """Make the LLM's routing safe to act on: valid dates only, lon/lat in the right order, numbers from the text win."""
+    if not (isinstance(r.get("date"), str) and re.fullmatch(r"20\d\d-\d\d-\d\d", r["date"])):
+        r["date"] = None
+    rules = _route_rules(msg)
+    if rules["lon"] is not None:  # coordinates the user typed beat the model's reading of them
+        r["lon"], r["lat"] = rules["lon"], rules["lat"]
+    elif r.get("lon") is not None and r.get("lat") is not None and abs(r["lat"]) > abs(r["lon"]):
+        r["lon"], r["lat"] = r["lat"], r["lon"]
+    if r.get("term"):
+        r["term"] = r["term"] if r["term"] in explain.TERMS else explain.find(r["term"])
+    if r.get("mission") not in (None, "agriculture", "water", "methane"):
+        r["mission"] = None
+    return r
 
 
 def _route_rules(msg: str) -> dict:
