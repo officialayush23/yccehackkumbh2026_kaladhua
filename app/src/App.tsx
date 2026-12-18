@@ -8,6 +8,7 @@ import { SceneProvider } from "@/lib/scenes"
 import { AdminPage } from "@/pages/admin"
 import { AlertsPage } from "@/pages/alerts"
 import { ExplorePage } from "@/pages/explore"
+import { MethanePage } from "@/pages/methane"
 import { ReportsPage } from "@/pages/reports"
 import { WorkspacePage } from "@/pages/workspace"
 
@@ -20,6 +21,7 @@ export default function App() {
             <AppShell>
               <Routes>
                 <Route path="/" element={<WorkspacePage />} />
+                <Route path="/methane" element={<MethanePage />} />
                 <Route path="/explore" element={<ExplorePage />} />
                 <Route path="/alerts" element={<AlertsPage />} />
                 <Route path="/reports" element={<ReportsPage />} />

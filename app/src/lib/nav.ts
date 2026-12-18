@@ -1,7 +1,8 @@
-import { BellIcon, FileTextIcon, MapIcon, SettingsIcon, SparklesIcon } from "lucide-react"
+import { BellIcon, FileTextIcon, FlameIcon, MapIcon, SettingsIcon, SparklesIcon } from "lucide-react"
 
 export const NAV = [
   { id: "home", to: "/", end: true, label: "Home", icon: SparklesIcon, group: "agent" },
+  { id: "methane", to: "/methane", label: "Methane", icon: FlameIcon, group: "analyse" },
   { id: "map", to: "/explore", label: "Map", icon: MapIcon, group: "analyse" },
   { id: "alerts", to: "/alerts", label: "Alerts", icon: BellIcon, group: "analyse" },
   { id: "briefs", to: "/reports", label: "Briefs", icon: FileTextIcon, group: "analyse" },
