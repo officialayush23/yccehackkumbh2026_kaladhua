@@ -41,7 +41,7 @@ State as of 18 Dec 2026, 17:45 IST. Read this first, then `docs/STATUS.md` and `
 | Crop false positives, naive → SPECTRA (no WorldCover input, ablation) | 88% reduction with 6 dates; multi-date step removes ~77% of what masks leave | dev machine |
 | Same on a 13%-cloud date | water 100%, crop 91.5% | dev machine |
 | Pixel latency | p50 3.7 ms server | dev machine; laptop pending |
-| Methane vs NASA (Gujarat, held-out granule) | 1/2 plumes hit, 861 false patches with the old setting choice; r = 0.55 vs NASA enhancement | laptop |
+| Methane vs NASA (Gujarat, held-out granule) | Setting chosen on the calibration granule by plume-level F1: no smoothing, 8σ. On the held-out granule: 0/2 NASA plumes hit, 4 detections outside them, r = 0.55 vs NASA enhancement. (Older pixel-F1 choice: 1/2 hit but 861 false patches.) Weak result; report it as is | laptop, 18 Dec 17:39 |
 | MAPL-EMIT | not yet run successfully (laptop CPU run ran out of memory); now moved to the Modal GPU service | pending |
 
 Connections checked 18 Dec from the laptop: Supabase pooler OK (tables present; `scenes` 1 row, `investigations` 0, so no agent run has been saved yet), DeepSeek endpoint on Modal OK (`/models` 200), NASA Earthdata token OK (protected LP DAAC file 206), Planetary Computer STAC OK, GitHub push access OK. Modal CLI was not logged in on this laptop; `scripts\modal-setup.ps1` does that.
@@ -54,7 +54,7 @@ Connections checked 18 Dec from the laptop: Supabase pooler OK (tables present; 
 3. If MAPL fails on both, the report keeps our detector only; say so honestly in the pitch.
 4. `cd app; npm run tauri dev` and click through: Explore (cloudy date: click a cloud, a roof, a field, a lake; check the Temporal change panel and District brief), Missions, Evaluation.
 5. Investigate: run one task end to end, approve the plan, open the brief, check the row in Supabase `investigations`.
-6. Evaluation page: add the methane JSON and MAPL comparison (currently only agriculture/water are shown).
+6. Evaluation page: methane card added (SPECTRA vs MAPL-EMIT vs NASA, served from `/api/eval/methane`); check it renders once MAPL has run.
 7. Update the deck results slide with the final EVAL_REPORT numbers; rehearse the 3-minute demo twice.
 8. Optional: `npm audit` (1 critical), `npm run tauri build` for an installer.
 
