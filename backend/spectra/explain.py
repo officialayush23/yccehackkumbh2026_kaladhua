@@ -84,7 +84,7 @@ TERMS: dict[str, dict] = {
         "short": "Chlorophyll-a (algae) in water.",
         "formula": "NDCI = (RE1 − Red) / (RE1 + Red) = (B05 705 nm − B04 665 nm) / (B05 + B04)",
         "measures": "Algae absorb at 665 nm and their cells scatter at 705 nm, so the ratio rises with chlorophyll-a.",
-        "practical": "Over water only: below 0: clear; 0–0.1 low; 0.1–0.2 moderate; above 0.2 bloom risk. A lake turning bloom-risk across dates means sampling and possibly a drinking-water alert.",
+        "practical": "Over water only: below 0 low; 0–0.1 moderate; 0.1–0.2 high; above 0.2 bloom risk. These are SPECTRA thresholds for a relative proxy, not mg/m³. A lake turning bloom-risk across dates means sampling and possibly a drinking-water alert.",
         "pitfalls": "Trees and fields also have a red edge, so raw NDCI 'finds algae' on land: 62,612 false pixels in our Nagpur test until the water mask is applied.",
     },
     "ndti": {

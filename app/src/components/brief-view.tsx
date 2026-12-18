@@ -17,9 +17,9 @@ const SEV = [
 ] as const
 
 const NDCI_MEAN: Record<string, string> = {
-  clear: "little algae",
-  low: "normal for most Indian lakes",
-  moderate: "nutrient-rich: watch for growth",
+  low: "little algae",
+  moderate: "some algae: normal for many urban lakes",
+  high: "nutrient-rich: watch for growth",
   "bloom-risk": "enough chlorophyll-a to sample now",
 }
 
