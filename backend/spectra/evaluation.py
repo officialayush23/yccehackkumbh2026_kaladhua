@@ -2,9 +2,8 @@
 
 Every metric is computed from ingested real scenes. Labels are kept independent
 of the thing being evaluated wherever possible:
-  - land-cover truth for confounders comes from ESA WorldCover 2021, which our
-    detectors do not use as an input for the 'naive' or 'SPECTRA' flag itself
-    (SPECTRA uses it only for the agriculture cropland gate, disclosed below);
+  - land-cover truth for confounders comes from ESA WorldCover 2021, which no
+    SPECTRA detector reads as an input (it is only the answer key);
   - cloud/shadow truth comes from Sentinel-2 SCL, which SPECTRA also uses for
     masking, so those rows measure correct use of the mask, not independent skill.
 """
