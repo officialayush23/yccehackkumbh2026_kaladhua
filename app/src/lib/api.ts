@@ -33,6 +33,33 @@ export type SeriesResponse = {
   lead_time: { spectral_onset: string | null; rgb_onset: string | null; days_earlier_than_rgb: number | null; note: string | null } | null
 }
 
+export type Brief = {
+  scene_id: string; granule: string; date: string; bbox: number[]; generated: string; dates_in_stack: string[]
+  temporal_differencing: boolean; pixels_total: number; assessed: number
+  severity_counts: { healthy: number; watch: number; moderate: number; severe: number }
+  confounders_rejected: Record<string, number>
+  trend: { previous: string; severe_or_moderate_now: number; severe_or_moderate_before: number; mean_ndre_change_same_pixels: number | null; pixels_compared: number } | null
+  water_ndci_counts: Record<string, number>; water_pixels: number
+  hotspots: { lon: number; lat: number; area_ha: number; min_z: number }[]
+  sources: string[]; method: string; explain?: Record<string, string>
+}
+export type Term = { key: string; name: string; group: string; short: string; formula: string; measures: string; practical: string; pitfalls: string }
+export type ChatCard =
+  | ({ type: "brief" } & Brief)
+  | ({ type: "explain" } & Term)
+  | { type: "context"; area: string | null; bbox: number[] | null; date: string | null; scene_id: string | null; mission: string | null; goal: string | null; dates_available: string[]; emit_scenes: string[] }
+  | { type: "quality"; available: boolean; scene_id: string; date?: string; cloud_pct?: number; shadow_pct?: number; water_pct?: number; usable_pct?: number; per_date?: { date: string; scene_id: string; cloud_pct: number }[] }
+  | { type: "evaluation"; water?: any; agriculture?: any; lead_time?: any; cloudy_date?: any; methane?: any }
+  | { type: "methane"; available: boolean; summary?: Record<string, any> }
+  | { type: "error"; message: string }
+export type ChatAction =
+  | { type: "select_scene"; scene_id: string }
+  | { type: "set_layer"; layer: string }
+  | { type: "fly_to"; lon: number; lat: number; zoom?: number }
+  | { type: "pick"; lon: number; lat: number }
+  | { type: "start_investigation"; task: string }
+export type ChatResponse = { session_id: string; intent: string; router: "llm" | "rules"; reply: string; cards: ChatCard[]; actions: ChatAction[]; context: Extract<ChatCard, { type: "context" }>; ms: number }
+
 export type References = { wavelengths: number[]; references: Record<string, { values: (number | null)[]; p25?: (number | null)[]; p75?: (number | null)[]; n_pixels?: number; source: string }> }
 
 export type IngestJob = { id: string; status: string; message: string; scenes: string[]; request: Record<string, unknown> }
@@ -56,6 +83,10 @@ export const api = {
     if (compare) q.set("compare", compare)
     return j<PixelResponse>(`/api/spectra/pixel?${q}`, { signal })
   },
+  chat: (message: string, session_id?: string, context?: Record<string, unknown>) =>
+    j<ChatResponse>("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, session_id, context }) }),
+  brief: (sceneId: string) => j<Brief>(`/api/brief/${sceneId}`),
+  methodology: () => j<{ groups: { id: string; title: string; terms: Term[] }[] }>("/api/methodology"),
   series: (lon: number, lat: number, instrument = "Sentinel-2") =>
     j<SeriesResponse>(`/api/spectra/series?${new URLSearchParams({ lon: String(lon), lat: String(lat), instrument })}`),
   ingest: (body: Record<string, unknown>) => j<IngestJob>("/api/ingest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
