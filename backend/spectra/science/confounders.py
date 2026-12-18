@@ -10,7 +10,7 @@ import numpy as np
 
 from .spectral import band, mean_band, nd
 
-Q_CLOUD, Q_CIRRUS, Q_WATER, Q_DILATED, Q_AGG = 1, 2, 4, 8, 16
+Q_CLOUD, Q_CIRRUS, Q_WATER, Q_DILATED, Q_AGG, Q_SHADOW, Q_SNOW, Q_NODATA = 1, 2, 4, 8, 16, 32, 64, 128
 
 CLASSES = ["nodata", "cloud", "cirrus", "shadow", "water", "vegetation", "bare_soil", "bright_builtup", "other"]
 
@@ -39,6 +39,8 @@ def classify(spec: np.ndarray, wl, qflag: int | None = None) -> dict:
             return {"class": "cloud", "reasons": ["product cloud mask"], "features": f}
         if qflag & Q_CIRRUS:
             return {"class": "cirrus", "reasons": ["product cirrus mask"], "features": f}
+        if qflag & Q_SHADOW:
+            return {"class": "shadow", "reasons": ["product shadow mask (SCL=3)"], "features": f}
 
     # Cloud: bright, spectrally flat ("white") in VIS, bright in SWIR1
     if vis > 0.25 and f["whiteness"] < 0.12 and swir1 > 0.2 and f["ndvi"] < 0.3:
