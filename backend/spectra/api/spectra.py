@@ -1,0 +1,85 @@
+"""Latency-critical endpoints. No LLM, no agent, no network calls on this path."""
+from __future__ import annotations
+
+import numpy as np
+from fastapi import APIRouter, HTTPException, Query
+
+from ..science import agriculture, water
+from ..science.confounders import classify
+from ..science.spectral import usable_bands
+from ..store import Timer, cache
+
+router = APIRouter(prefix="/api", tags=["spectra"])
+
+
+def _clean(a):
+    return [None if not np.isfinite(v) else round(float(v), 5) for v in a]
+
+
+@router.get("/scenes")
+def list_scenes():
+    return [
+        {k: m.__dict__[k] for k in ("scene_id", "product", "instrument", "granule_id", "acquired", "bbox", "layers", "shape", "units")}
+        for m in cache.list()
+    ]
+
+
+@router.get("/scenes/{scene_id}")
+def scene_meta(scene_id: str):
+    try:
+        return cache.get(scene_id).meta.__dict__
+    except KeyError:
+        raise HTTPException(404, "scene not found")
+
+
+@router.get("/spectra/pixel")
+def pixel(scene_id: str, lon: float = Query(...), lat: float = Query(...), compare: str | None = None):
+    t = Timer()
+    try:
+        sc = cache.get(scene_id)
+    except KeyError:
+        raise HTTPException(404, "scene not found")
+    rc = sc.lonlat_to_rc(lon, lat)
+    if rc is None:
+        raise HTTPException(422, "point outside scene")
+    r, c = rc
+    spec = sc.spectrum(r, c)
+    t_read = t.ms
+    wl = sc.meta.wavelengths
+    ok = usable_bands(wl, sc.meta.good_bands)
+    shown = np.where(ok, spec, np.nan)
+    qflag = int(sc.mask[r, c]) if sc.mask is not None else None
+
+    out = {
+        "scene_id": scene_id,
+        "granule_id": sc.meta.granule_id,
+        "acquired": sc.meta.acquired,
+        "row": r,
+        "col": c,
+        "pixel_center": sc.rc_to_lonlat(r, c),
+        "units": sc.meta.units,
+        "wavelengths": sc.meta.wavelengths,
+        "values": _clean(shown),
+        "masked_bands": int((~ok).sum()),
+        "quality_flag": qflag,
+    }
+    if "reflectance" in sc.meta.units.lower() or sc.meta.product.startswith("EMITL2A") or sc.meta.instrument == "Sentinel-2":
+        cls = classify(shown, wl, qflag)
+        out["classification"] = cls
+        if cls["class"] == "vegetation":
+            out["agriculture"] = agriculture.emit_features(shown, wl)
+        elif cls["class"] == "water":
+            out["water"] = water.emit_features(shown, wl)
+
+    if compare:
+        try:
+            sc2 = cache.get(compare)
+            rc2 = sc2.lonlat_to_rc(lon, lat)
+            if rc2:
+                s2 = sc2.spectrum(*rc2)
+                out["compare"] = {"scene_id": compare, "acquired": sc2.meta.acquired, "values": _clean(np.where(ok, s2, np.nan))}
+        except KeyError:
+            out["compare"] = {"error": "compare scene not found"}
+
+    out["latency_ms"] = {"read": t_read, "total_server": t.ms}
+    return out
