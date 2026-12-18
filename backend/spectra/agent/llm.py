@@ -29,22 +29,43 @@ def _client() -> OpenAI:
     """DeepSeek behind a Modal endpoint (proxy-auth headers) or any OpenAI-compatible URL."""
     if not settings.llm_base_url:
         raise RuntimeError("LLM_BASE_URL not set (Modal endpoint for the DeepSeek deployment)")
-    headers = {}
-    if settings.modal_key and settings.modal_secret:
-        headers = {"Modal-Key": settings.modal_key, "Modal-Secret": settings.modal_secret}
-    return OpenAI(
-        api_key=settings.llm_api_key or "modal",
-        base_url=settings.llm_base_url,
-        default_headers=headers,
-        timeout=60,
-    )
+    # Modal proxy auth: "Authorization: Bearer <wk-id>.<ws-secret>"
+    key = settings.llm_api_key or (f"{settings.modal_key}.{settings.modal_secret}" if settings.modal_key else "none")
+    headers = {"Modal-Routing-Affinity-Key": settings.modal_affinity_key} if settings.modal_affinity_key else {}
+    return OpenAI(api_key=key, base_url=settings.llm_base_url, default_headers=headers, timeout=180, max_retries=1)
+
+
+PLAN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "missions": {"type": "array", "items": {"type": "string", "enum": ["agriculture", "water", "methane"]}},
+        "bbox": {"type": "array", "items": {"type": "number"}},
+        "date_start": {"type": "string"},
+        "date_end": {"type": "string"},
+        "district": {"type": ["string", "null"]},
+        "steps": {"type": "array", "items": {"type": "string", "enum": [
+            "discover_scenes", "check_scene_quality", "run_agriculture", "run_water", "run_methane",
+            "check_confounders", "compare_dates", "build_evidence"]}},
+    },
+    "required": ["missions", "bbox", "date_start", "date_end", "district", "steps"],
+    "additionalProperties": False,
+}
 
 
 def plan(task: str) -> dict:
+    import datetime as dt
+
+    today = dt.date.today().isoformat()
     r = _client().chat.completions.create(
         model=settings.llm_model,
-        messages=[{"role": "system", "content": PLANNER_SYSTEM}, {"role": "user", "content": task}],
+        messages=[
+            {"role": "system", "content": PLANNER_SYSTEM + f" Today is {today}. Nagpur city is roughly bbox [79.0, 21.05, 79.12, 21.17]."},
+            {"role": "user", "content": task},
+        ],
         temperature=0,
+        max_tokens=1500,
+        response_format={"type": "json_schema", "json_schema": {"name": "plan", "strict": True, "schema": PLAN_SCHEMA}},
+        extra_body={"reasoning_effort": "low"},
     )
     return _json(r.choices[0].message.content)
 
@@ -71,5 +92,7 @@ def write_report(task: str, facts: dict) -> str:
             {"role": "user", "content": f"TASK: {task}\nFACTS:\n{json.dumps(facts, default=str)[:12000]}"},
         ],
         temperature=0.2,
+        max_tokens=2048,
+        extra_body={"reasoning_effort": "medium"},
     )
     return r.choices[0].message.content

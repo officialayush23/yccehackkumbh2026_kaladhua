@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     llm_api_key: str | None = Field(None, validation_alias=AliasChoices("LLM_API_KEY", "DEEPSEEK_API_KEY"))
     modal_key: str | None = None
     modal_secret: str | None = None
+    modal_affinity_key: str | None = Field(None, validation_alias=AliasChoices("MODAL_ROUTING_AFFINITY_KEY", "MODAL_AFFINITY_KEY"))
 
     # Supabase
     supabase_db_url: str | None = Field(
