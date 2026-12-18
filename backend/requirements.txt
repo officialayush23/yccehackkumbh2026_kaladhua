@@ -22,3 +22,4 @@ shapely>=2.0
 pyproj>=3.6
 requests>=2.31
 modal>=1.0
+pyarrow>=15
