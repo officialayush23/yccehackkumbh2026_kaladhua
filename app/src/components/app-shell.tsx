@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { GROUP_COLOR, NAV } from "@/lib/nav"
+import { ROLES, useRole, type Role } from "@/lib/role"
 import { sceneLabel, useScenes } from "@/lib/scenes"
 
 function ThemeToggle() {
@@ -25,7 +26,9 @@ function ThemeToggle() {
 function Rail() {
   const reduce = useReducedMotion()
   const loc = useLocation()
-  const groups = [...new Set(NAV.map((n) => n.group))]
+  const { role } = useRole()
+  const items = NAV.filter((n) => !("adminOnly" in n && n.adminOnly) || role === "admin")
+  const groups = [...new Set(items.map((n) => n.group))]
   return (
     <aside className="flex w-[84px] shrink-0 flex-col items-center py-4 pl-4" aria-label="Main navigation">
       <Link to="/" aria-label="SPECTRA home" className="mb-4 flex size-12 items-center justify-center rounded-full bg-foreground text-background">
@@ -35,7 +38,7 @@ function Rail() {
         {groups.map((g, gi) => (
           <div key={g} className="flex flex-col items-center gap-1">
             {gi > 0 ? <span aria-hidden className="my-2 size-1.5 rounded-full" style={{ background: GROUP_COLOR[g] }} /> : null}
-            {NAV.filter((n) => n.group === g).map((n) => {
+            {items.filter((n) => n.group === g).map((n) => {
               const active = "end" in n && n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)
               return (
                 <Tooltip key={n.id}>
@@ -74,6 +77,15 @@ function ServerStatus() {
   )
 }
 
+function RoleSwitch() {
+  const { role, setRole } = useRole()
+  return (
+    <NativeSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)} className="w-[120px]">
+      {ROLES.map((r) => <NativeSelectOption key={r.value} value={r.value}>{r.label}</NativeSelectOption>)}
+    </NativeSelect>
+  )
+}
+
 function TopBar() {
   const { scenes, sceneId, setSceneId, refresh } = useScenes()
   return (
@@ -83,6 +95,7 @@ function TopBar() {
         <span className="text-[11.5px] text-ink-3">Orbital Planet Health Monitor · SDG-01</span>
       </div>
       <div className="ml-auto flex items-center gap-2">
+        <RoleSwitch />
         <NativeSelect aria-label="Scene" value={sceneId ?? ""} onChange={(e) => setSceneId(e.target.value)} className="w-[300px]">
           {scenes.length === 0 ? <NativeSelectOption value="">No scenes yet: open Satellite data</NativeSelectOption> : null}
           {scenes.map((s) => (

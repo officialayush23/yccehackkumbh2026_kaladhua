@@ -1,16 +1,25 @@
-import { ActivityIcon, AudioWaveformIcon, BookOpenIcon, BotIcon, DatabaseIcon, FileTextIcon, LayersIcon, MicroscopeIcon, SparklesIcon } from "lucide-react"
+import { BellIcon, FileTextIcon, MapIcon, SettingsIcon, SparklesIcon } from "lucide-react"
 
 export const NAV = [
-  { id: "workspace", to: "/", end: true, label: "Analyst workspace", icon: SparklesIcon, group: "agent" },
-  { id: "explore", to: "/explore", label: "Spectral Microscope", icon: MicroscopeIcon, group: "analyse" },
-  { id: "missions", to: "/missions", label: "Missions", icon: LayersIcon, group: "analyse" },
-  { id: "investigate", to: "/investigate", label: "Investigation log", icon: BotIcon, group: "analyse" },
-  { id: "reports", to: "/reports", label: "District briefs", icon: FileTextIcon, group: "analyse" },
-  { id: "data", to: "/data", label: "Satellite data", icon: DatabaseIcon, group: "system" },
-  { id: "evaluation", to: "/evaluation", label: "Evaluation", icon: ActivityIcon, group: "system" },
-  { id: "spectrum", to: "/spectrum", label: "Spectrum and bands", icon: AudioWaveformIcon, group: "system" },
-  { id: "methods", to: "/methods", label: "Methodology", icon: BookOpenIcon, group: "system" },
+  { id: "home", to: "/", end: true, label: "Home", icon: SparklesIcon, group: "agent" },
+  { id: "map", to: "/explore", label: "Map", icon: MapIcon, group: "analyse" },
+  { id: "alerts", to: "/alerts", label: "Alerts", icon: BellIcon, group: "analyse" },
+  { id: "briefs", to: "/reports", label: "Briefs", icon: FileTextIcon, group: "analyse" },
+  { id: "admin", to: "/admin", label: "Admin", icon: SettingsIcon, group: "system", adminOnly: true },
 ] as const
+
+/** Admin tabs: each one is an existing page reused as-is. `legacy` is the old route that now redirects here. */
+export const ADMIN_TABS = [
+  { value: "data", label: "Satellite data", legacy: "/data" },
+  { value: "evaluation", label: "Evaluation", legacy: "/evaluation" },
+  { value: "investigate", label: "Investigation log", legacy: "/investigate" },
+  { value: "missions", label: "Missions", legacy: "/missions" },
+  { value: "spectrum", label: "Spectrum and bands", legacy: "/spectrum" },
+  { value: "methods", label: "Methodology", legacy: "/methods" },
+] as const
+export type AdminTab = (typeof ADMIN_TABS)[number]["value"]
+
+export const adminPath = (tab: AdminTab) => `/admin?tab=${tab}`
 
 export const GROUP_COLOR: Record<string, string> = { analyse: "var(--m-agri)", agent: "var(--blue-2)", system: "var(--ws-sys)" }
 
