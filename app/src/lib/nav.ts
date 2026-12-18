@@ -1,4 +1,4 @@
-import { ActivityIcon, BookOpenIcon, BotIcon, DatabaseIcon, FileTextIcon, LayersIcon, MicroscopeIcon, SparklesIcon } from "lucide-react"
+import { ActivityIcon, AudioWaveformIcon, BookOpenIcon, BotIcon, DatabaseIcon, FileTextIcon, LayersIcon, MicroscopeIcon, SparklesIcon } from "lucide-react"
 
 export const NAV = [
   { id: "workspace", to: "/", end: true, label: "Analyst workspace", icon: SparklesIcon, group: "agent" },
@@ -8,6 +8,7 @@ export const NAV = [
   { id: "reports", to: "/reports", label: "District briefs", icon: FileTextIcon, group: "analyse" },
   { id: "data", to: "/data", label: "Satellite data", icon: DatabaseIcon, group: "system" },
   { id: "evaluation", to: "/evaluation", label: "Evaluation", icon: ActivityIcon, group: "system" },
+  { id: "spectrum", to: "/spectrum", label: "Spectrum and bands", icon: AudioWaveformIcon, group: "system" },
   { id: "methods", to: "/methods", label: "Methodology", icon: BookOpenIcon, group: "system" },
 ] as const
 

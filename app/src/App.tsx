@@ -11,6 +11,7 @@ import { MissionsPage } from "@/pages/missions"
 import { ReportsPage } from "@/pages/reports"
 import { WorkspacePage } from "@/pages/workspace"
 import { MethodsPage } from "@/pages/methods"
+import { SpectrumPage } from "@/pages/spectrum"
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
               <Route path="/" element={<WorkspacePage />} />
               <Route path="/explore" element={<ExplorePage />} />
               <Route path="/methods" element={<MethodsPage />} />
+              <Route path="/spectrum" element={<SpectrumPage />} />
               <Route path="/missions" element={<MissionsPage />} />
               <Route path="/investigate" element={<InvestigatePage />} />
               <Route path="/reports" element={<ReportsPage />} />
