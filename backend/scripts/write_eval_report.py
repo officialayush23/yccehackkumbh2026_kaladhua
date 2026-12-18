@@ -79,6 +79,14 @@ Honest reading: in this Oct–Dec window, which is mostly harvest and senescence
             if "window_iou" in p:
                 md.append(f"| `{p['plume'][-30:]}` | {p['nasa_pixels']} | {'yes' if p['detected'] else 'no'} | {fmt(p['window_iou'])} | {fmt(p['window_precision'])} | {fmt(p['window_recall'])} | {fmt(p['window_f1'])} |")
         md.append("")
+        if m.get("mapl_emit"):
+            mp = m["mapl_emit"]; mag = mp["agreement_vs_nasa_enhancement"]
+            secs = f", {mp['inference_seconds']:.0f} s on this laptop" if mp.get("inference_seconds") else ""
+            md.append(f"**Deep-learning comparison: MAPL-EMIT** (Google Research + NASA JPL vision transformer, pretrained weights, run locally{secs}). Same NASA plumes, same scoring:\n")
+            md.append("| detector | NASA plumes hit | mean window F1 | patches outside NASA plumes | r vs NASA enhancement |\n|---|---|---|---|---|")
+            md.append(f"| SPECTRA matched filter (calibrated) | {m['nasa_plumes_detected']} / {m['nasa_plumes']} | {m['mean_window_f1']:.3f} | {m['spectra_components_outside_nasa_plumes']} | {ag['pearson_r']:.3f} |")
+            md.append(f"| MAPL-EMIT | {mp['plumes_detected']} / {m['nasa_plumes']} | {mp['mean_window_f1']:.3f} | {mp['false_components']} | {mag['pearson_r']:.3f} |")
+            md.append("\nMAPL-EMIT patches outside NASA's hand-annotated plumes are not automatically false: the paper reports it finds about 1.5x as many plausible plumes as human analysts. SPECTRA uses MAPL as an independent second detector; agreement between the two raises confidence in a plume.\n")
     md.append("\n## Data provenance\n\n" + "\n".join(f"- `{s}`" for s in r["scenes"]) + "\n\nSources: Sentinel-2 L2A via Microsoft Planetary Computer STAC; ESA WorldCover 2021 v200; NASA EMIT via LP DAAC/earthaccess.\n")
     open(a.out, "w").write("\n".join(md))
     print("wrote", a.out)
