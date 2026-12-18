@@ -46,18 +46,19 @@ State as of 18 Dec 2026, 17:45 IST. Read this first, then `docs/STATUS.md` and `
 
 Connections checked 18 Dec from the laptop: Supabase pooler OK (tables present; `scenes` 1 row, `investigations` 0, so no agent run has been saved yet), DeepSeek endpoint on Modal OK (`/models` 200), NASA Earthdata token OK (protected LP DAAC file 206), Planetary Computer STAC OK, GitHub push access OK. Modal CLI was not logged in on this laptop; `scripts\modal-setup.ps1` does that.
 
-## 4. What is left, in order
+## 4. What is left, in order (updated 18 Dec, 20:00)
 
-1. Once: `powershell -ExecutionPolicy Bypass -File scripts\modal-setup.ps1` (Modal login in the browser, Earthdata secret, deploy `spectra-mapl`).
-2. `powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1`
-   (skips finished steps: cloudy date, MAPL on Modal, methane re-scored by plume-level F1, latency, report, commit). If Modal is unreachable it falls back to the local CPU path.
-3. If MAPL fails on both, the report keeps our detector only; say so honestly in the pitch.
-4. `cd app; npm run tauri dev` and click through: Explore (cloudy date: click a cloud, a roof, a field, a lake; check the Temporal change panel and District brief), Missions, Evaluation.
-4b. EMIT quality flags: the ingested EMIT scene `EMIT_L2A_RFL_002_20251218T072339` has no `mask.npy` (the L2A MASK file was not ingested), so EMIT pixels get no cloud/cirrus/aerosol flags. Re-ingest it with its MASK file from the Satellite data page.
-5. Investigate: run one task end to end, approve the plan, open the brief, check the row in Supabase `investigations`.
-6. Evaluation page: methane card added (SPECTRA vs MAPL-EMIT vs NASA, served from `/api/eval/methane`); check it renders once MAPL has run.
-7. Update the deck results slide with the final EVAL_REPORT numbers; rehearse the 3-minute demo twice.
-8. Optional: `npm audit` (1 critical), `npm run tauri build` for an installer.
+Done since Round 1 started: agent-first **Analyst workspace** as the home screen (chat builds context and drives the map, cards for clouds, briefs, explanations, evaluation, methane; full LangGraph runs with approval inline), **Clouds & quality** and **Crop severity** map overlays, a readable **district brief** (what every number means), and a **Methodology** page (pipeline, models, every formula with field meaning, live results and status). Deck slides 8–10 show Round 1 numbers and what is left.
+
+1. `git pull`, restart the app (`cd app; npm run tauri dev`). Click through: workspace suggestions (clouds, crops, field officers, lakes, NDRE, accuracy, methane, full investigation), a pixel on a field / roof / cloud / lake, the Methodology page.
+2. **Methane accuracy (the main open item).** In order:
+   a. MAPL scale: its output reads 1–4 inside NASA plumes where NASA reads 350–500 ppm·m. Check MAPL's expected input radiance units/scaling against `single_granule_inference` and the Kaggle sample notebook, then rescore.
+   b. SPECTRA matched filter: shrinkage covariance (Ledoit–Wolf), threshold on enhancement / CH4UNCERT, then rescore with the calibration → held-out protocol.
+   c. A third, plume-free granule to count false alarms per scene.
+   d. Confirm a plume only when both detectors agree.
+3. With the LLM configured, check the router badge in the workspace says "DeepSeek router"; without it the rule router answers the same intents.
+4. Rehearse the demo twice: start in the workspace, ask for clouds on the cloudy date, then crops, open the brief, click a hotspot, explain NDRE, show accuracy, then methane honestly.
+5. Optional: `npm audit` (1 critical), `npm run tauri build` for an installer.
 
 ## 5. Commands
 
