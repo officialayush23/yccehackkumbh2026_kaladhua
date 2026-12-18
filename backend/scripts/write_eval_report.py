@@ -35,17 +35,24 @@ Scene `{w['scene']}`. Truth for "is this water" = ESA WorldCover 2021 class 80, 
 The naive index false-alarms mostly on trees and grass, where the red-edge rise lifts NDCI just as chlorophyll in water does. Suppression comes from the water mask (MNDWI plus SCL water), one-pixel shoreline erosion, and the cloud/shadow mask.
 """)
     if g:
+        abl = "\n".join(f"| {x['step']} | {x['flagged']:,} | **{x['false_positives']:,}** | {x['on_cropland']:,} | {(x['precision'] or 0)*100:.1f}% |" for x in g.get("ablation", []))
         md.append(f"""## 2. Confounder rejection: agriculture (Mission A)
 
-Scene `{g['scene']}`. Truth for "is this cropland" = ESA WorldCover class 40.
+Scene `{g['scene']}`. Truth for "is this cropland" = ESA WorldCover class 40. **No SPECTRA step reads WorldCover**; it is used only to count false positives.
 
 - **Naive:** {g['naive_rule']}, flags {g['naive_flagged']:,} px, **{g['naive_false_positives']:,} off cropland**.
 - **SPECTRA:** {g['spectra_rule']}, flags {g['spectra_flagged']:,} px, **{g['spectra_false_positives']:,} off cropland**.
 - **False-positive reduction: {g['fp_reduction']*100:.2f}%**
 
+Ablation, each suppression step added in turn:
+
+| step | flagged px | off-cropland (false positives) | on cropland | share on cropland |
+|---|---|---|---|---|
+{abl}
+
 {table(g)}
 
-Disclosure: SPECTRA gates on WorldCover cropland, so its off-cropland count is zero by construction. The table shows what an ungated index gets wrong: built-up roofs and water have low NDRE too.
+Multi-temporal differencing is what removes roofs, quarries and bare soil: they look the same on every date, while a crop field greens up and is harvested. Remaining "false positives" are mostly grassland and trees with crop-like seasonal change, which WorldCover labels as non-crop.
 """)
     if lt and "lead_days_median" in lt:
         md.append(f"""## 3. Red-edge vs RGB-only sensitivity (Mission A lead time)
@@ -60,6 +67,20 @@ Disclosure: SPECTRA gates on WorldCover cropland, so its off-cropland count is z
 For the {lt['pixels_both_detected']:,} pixels both indices flag: red-edge first in **{lt['share_ndre_earlier']*100:.1f}%**, same date in {lt['share_same_date']*100:.1f}%, RGB first in {lt['share_vari_earlier']*100:.1f}%. Lead is median **{lt['lead_days_median']:.0f} days**, mean **{lt['lead_days_mean']:+.1f} days**.
 
 Honest reading: in this Oct–Dec window, which is mostly harvest and senescence, red-edge is more *sensitive* (it catches more canopy change), but it is not consistently *earlier*. The revisit interval (5–10 days) also limits lead-time resolution.
+""")
+    cd = r.get("cloudy_date")
+    if cd:
+        cw, ca = cd["water"], cd["agriculture"]
+        md.append(f"""## 3b. Same tests on a cloudy date (live-stage conditions)
+
+Scene `{cd['scene']}`: {cd['cloud_fraction']*100:.1f}% of the area is cloud or cirrus (SCL), with shadows, roofs and farmland in the same swath.
+
+| mission | naive false positives | of which on cloud (SCL) | SPECTRA false positives | reduction |
+|---|---|---|---|---|
+| water | {cw['naive_false_positives']:,} | {cw['naive_fp_by_class'].get('cloud(SCL)', 0):,} | {cw['spectra_false_positives']:,} | **{(cw['fp_reduction'] or 0)*100:.2f}%** |
+| agriculture | {ca['naive_false_positives']:,} | {ca['naive_fp_by_class'].get('cloud(SCL)', 0):,} | {ca['spectra_false_positives']:,} | **{(ca['fp_reduction'] or 0)*100:.2f}%** |
+
+SPECTRA flags zero cloud or shadow pixels on this date: the SCL quality mask removes them before any index is scored.
 """)
     md.append("## 4. Interactive pixel-query latency\n")
     md.append(open(a.latency).read() if a.latency else "_Run `python -m scripts.bench_latency --scene <id> -n 1000 > latency.md` against the running app and pass `--latency latency.md`._\n")

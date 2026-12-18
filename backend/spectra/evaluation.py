@@ -81,6 +81,14 @@ def confounders_water(sid: str) -> dict:
 
 
 def confounders_agriculture(sid: str, baseline_ids: list[str]) -> dict:
+    """Crop-stress false alarms, naive vs SPECTRA, with an ablation of each suppression step.
+
+    No step uses WorldCover: it is only the truth ("is this cropland", class 40) used to count
+    false positives. Suppression = SCL quality mask, canopy test, multi-temporal differencing
+    (temporally flat surfaces such as roofs and bare soil are dropped), then the anomaly test.
+    """
+    from .science import temporal
+
     sc = cache.get(sid)
     wc, q = _load_aux(sid)
     red, re720, re790, nir = _bands(sc, [665, 720, 790, 860])
@@ -88,6 +96,13 @@ def confounders_agriculture(sid: str, baseline_ids: list[str]) -> dict:
     truth_crop = np.isin(wc, [40])
     naive_cut = float(np.nanpercentile(ndre, 10))
     naive = ndre < naive_cut  # raw single-index threshold: low NDRE anywhere in the scene
+
+    clear = np.ones_like(ndvi, bool) if q is None else (q & (Q_CLOUD | Q_CIRRUS | Q_SHADOW | Q_WATER)) == 0
+    canopy = ndvi > 0.3
+    key = tuple(m.scene_id for m in temporal.s2_dates_for(sid))
+    use_temporal = len(key) >= 3
+    active = temporal.activity(key)["active"] if use_temporal else np.ones_like(ndvi, bool)
+
     base = []
     for b in baseline_ids:
         s2 = cache.get(b)
@@ -101,20 +116,34 @@ def confounders_agriculture(sid: str, baseline_ids: list[str]) -> dict:
         mad = np.nanmedian(np.abs(stack - med), 0) * 1.4826
         z = (ndre - med) / np.where(mad < 1e-3, np.nan, mad)
         anomaly = z < -2
-        rule = f"cropland ∧ NDVI>0.3 ∧ clear ∧ NDRE robust-z < −2 vs {len(base)} other dates"
+        anomaly_rule = f"NDRE robust-z < −2 vs {len(base)} other dates"
     else:
-        anomaly = ndre < np.nanpercentile(ndre[ndvi > 0.3], 10)
-        rule = "cropland ∧ NDVI>0.3 ∧ clear ∧ NDRE < scene p10 (single date)"
-    clear = np.ones_like(ndvi, bool) if q is None else (q & (Q_CLOUD | Q_CIRRUS | Q_SHADOW | Q_WATER)) == 0
-    ours = truth_crop & (ndvi > 0.3) & clear & anomaly
+        anomaly = ndre < np.nanpercentile(ndre[canopy], 10)
+        anomaly_rule = "NDRE < canopy p10 (single date)"
+
+    steps = [
+        ("naive: NDRE below scene p10, no masking", naive),
+        (f"anomaly only: {anomaly_rule}, no masking", anomaly),
+        ("+ SCL quality mask (cloud, cirrus, shadow, water)", anomaly & clear),
+        ("+ canopy present (NDVI > 0.3)", anomaly & clear & canopy),
+        (f"+ multi-temporal differencing over {len(key)} dates (max NDVI ≥ 0.5, amplitude ≥ 0.2) = SPECTRA", clear & canopy & active & anomaly),
+    ]
+    ablation = []
+    for name, f in steps:
+        fp, _ = _fp_table(f, wc, q, truth_crop)
+        on = int((f & truth_crop).sum())
+        ablation.append({"step": name, "flagged": int(f.sum()), "false_positives": fp, "on_cropland": on,
+                         "precision": round(on / f.sum(), 4) if f.sum() else None})
+    ours = steps[-1][1]
     n_fp, n_rows = _fp_table(naive, wc, q, truth_crop)
     o_fp, o_rows = _fp_table(ours, wc, q, truth_crop)
-    return {"scene": sid, "mission": "agriculture", "naive_rule": f"NDRE < {naive_cut:.3f} (scene p10, no masking)", "spectra_rule": rule,
+    return {"scene": sid, "mission": "agriculture", "naive_rule": f"NDRE < {naive_cut:.3f} (scene p10, no masking)",
+            "spectra_rule": f"clear ∧ canopy ∧ temporally active ∧ {anomaly_rule}", "temporal_dates": len(key) if use_temporal else 0,
             "naive_flagged": int(naive.sum()), "spectra_flagged": int(ours.sum()),
             "naive_false_positives": n_fp, "spectra_false_positives": o_fp,
             "fp_reduction": round(1 - o_fp / n_fp, 4) if n_fp else None,
-            "naive_fp_by_class": n_rows, "spectra_fp_by_class": o_rows,
-            "note": "SPECTRA gates on WorldCover cropland, so its non-cropland FPs are zero by construction; the bare/built-up/cloud rows show what the naive rule gets wrong."}
+            "naive_fp_by_class": n_rows, "spectra_fp_by_class": o_rows, "ablation": ablation,
+            "note": "WorldCover is used only as truth. No SPECTRA step reads it."}
 
 
 def lead_time(scene_ids: list[str], z_thresh: float = -2.0, baseline_n: int = 3) -> dict:
@@ -197,6 +226,19 @@ def run(out_json: str = "eval_results.json") -> dict:
         res["confounders_water"] = confounders_water(latest)
         res["confounders_agriculture"] = confounders_agriculture(latest, others)
         res["lead_time"] = lead_time([m.scene_id for m in s2])
+        # the live-stage swath has clouds: score the cloudiest ingested date too, if it has real cloud
+        frac = {}
+        for m in s2:
+            _, q = _load_aux(m.scene_id)
+            if q is not None:
+                frac[m.scene_id] = float(((q & (Q_CLOUD | Q_CIRRUS)) > 0).mean())
+        cloudy = max(frac, key=frac.get) if frac else None
+        if cloudy and frac[cloudy] >= 0.03:
+            res["cloudy_date"] = {
+                "scene": cloudy, "cloud_fraction": round(frac[cloudy], 4),
+                "water": confounders_water(cloudy),
+                "agriculture": confounders_agriculture(cloudy, [m.scene_id for m in s2 if m.scene_id != cloudy]),
+            }
     with open(out_json, "w") as f:
         json.dump(res, f, indent=1, default=str)
     return res
