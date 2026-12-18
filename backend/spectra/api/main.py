@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import resource
 import sys
 
 from fastapi import FastAPI
@@ -22,11 +21,35 @@ app.include_router(data.router)
 app.include_router(evaluation.router)
 
 
+def _peak_rss_mb() -> float | None:
+    """Peak resident memory of this process, on Windows, Linux and macOS."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                        ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+
+        pmc = PMC()
+        pmc.cb = ctypes.sizeof(PMC)
+        h = ctypes.windll.kernel32.GetCurrentProcess()
+        if ctypes.windll.psapi.GetProcessMemoryInfo(h, ctypes.byref(pmc), pmc.cb):
+            return pmc.PeakWorkingSetSize / 2**20
+        return None
+    import resource
+
+    kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return kb / 1024 if sys.platform != "darwin" else kb / 2**20
+
+
 @app.get("/health")
 def health():
-    rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    rss_mb = rss_kb / 1024 if sys.platform != "darwin" else rss_kb / 1024 / 1024
-    return {"ok": True, "peak_rss_mb": round(rss_mb, 1)}
+    rss = _peak_rss_mb()
+    return {"ok": True, "peak_rss_mb": round(rss, 1) if rss is not None else None}
 
 
 def run():
