@@ -4,6 +4,8 @@
 $ErrorActionPreference = "Stop"
 # PostgreSQL/PostGIS sets these to an old PROJ database that breaks rasterio; use the bundled ones
 foreach ($v in "PROJ_LIB","PROJ_DATA","GDAL_DATA") { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+# Windows consoles default to cp1252; our scripts print characters like → and σ
+$env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"
 $root = Split-Path -Parent $PSScriptRoot
 $be = Join-Path $root "backend"
 $py = Join-Path $be ".venv\Scripts\python.exe"
