@@ -28,9 +28,19 @@ Q_CLOUD, Q_CIRRUS, Q_WATER, Q_DILATED, Q_AGG = 1, 2, 4, 8, 16
 
 
 def login():
+    """Bearer token (EARTHDATA_TOKEN) first, then username/password, then ~/.netrc."""
+    import os
+
     import earthaccess
 
-    return earthaccess.login(strategy="environment" if settings.earthdata_username else "netrc")
+    if settings.earthdata_token:
+        os.environ["EARTHDATA_TOKEN"] = settings.earthdata_token
+        return earthaccess.login(strategy="environment")
+    if settings.earthdata_username:
+        os.environ["EARTHDATA_USERNAME"] = settings.earthdata_username
+        os.environ["EARTHDATA_PASSWORD"] = settings.earthdata_password or ""
+        return earthaccess.login(strategy="environment")
+    return earthaccess.login(strategy="netrc")
 
 
 def search(short_name: str, bbox: tuple[float, float, float, float], start: str, end: str, limit: int = 20):

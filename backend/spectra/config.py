@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,14 +8,24 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     spectra_data_dir: Path = Path("./data")
+
+    # NASA Earthdata: bearer token (preferred) or username/password
+    earthdata_token: str | None = Field(None, validation_alias=AliasChoices("EARTHDATA_TOKEN", "EARTH_DATA_TOKEN"))
     earthdata_username: str | None = None
     earthdata_password: str | None = None
-    deepseek_api_key: str | None = None
-    deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-chat"
-    supabase_db_url: str | None = None
+
+    # LLM: DeepSeek served from a Modal web endpoint (OpenAI-compatible), or DeepSeek's own API
+    llm_base_url: str | None = Field(None, validation_alias=AliasChoices("LLM_BASE_URL", "DEEPSEEK_BASE_URL"))
+    llm_model: str = Field("deepseek-chat", validation_alias=AliasChoices("LLM_MODEL", "DEEPSEEK_MODEL"))
+    llm_api_key: str | None = Field(None, validation_alias=AliasChoices("LLM_API_KEY", "DEEPSEEK_API_KEY"))
+    modal_key: str | None = None
+    modal_secret: str | None = None
+
+    # Supabase
+    supabase_db_url: str | None = Field(
+        None, validation_alias=AliasChoices("SUPABASE_DB_URL", "SUPABASE_DIRECT_CONNECTION_STRING", "SUPABASE_TRANSACTION_POOLER_STRING")
+    )
     supabase_url: str | None = None
-    supabase_service_key: str | None = None
 
     # memory guard rails for 6 GB laptops
     max_cached_scenes: int = 3
