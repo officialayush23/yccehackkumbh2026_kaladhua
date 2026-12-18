@@ -1,6 +1,6 @@
 # SPECTRA evaluation report
 
-Generated 2026-12-18T13:01Z on Windows AMD64. All numbers below are computed by `python -m scripts.write_eval_report` from the ingested scenes listed at the end. Nothing is hand-entered.
+Generated 2026-12-18T13:08Z on Windows AMD64. All numbers below are computed by `python -m scripts.write_eval_report` from the ingested scenes listed at the end. Nothing is hand-entered.
 
 ## 1. Confounder rejection: water (Mission B)
 
@@ -76,10 +76,10 @@ SPECTRA flags zero cloud or shadow pixels on this date: the SCL quality mask rem
 
 ## 4. Interactive pixel-query latency
 
-﻿| clicks | p50 ms | p95 ms | max ms | server p50 ms | peak RSS MB (beforeΓåÆafter) |
+| clicks | p50 ms | p95 ms | max ms | server p50 ms | peak RSS MB (beforeΓåÆafter) |
 |---|---|---|---|---|---|
-| 1000 | 2.2 | 3.3 | 6.5 | 0.5 | NoneΓåÆNone |
-| 500 | 4.7 | 5.8 | 439.1 | 1.5 | NoneΓåÆNone |
+| 1000 | 2.3 | 3.7 | 7.0 | 0.5 | 192.8ΓåÆ196.9 |
+| 500 | 4.0 | 5.4 | 19.1 | 0.8 | 197.1ΓåÆ201.8 |
 
 
 ## 5. Methane plumes vs NASA EMIT L2B (Mission C)
@@ -98,14 +98,14 @@ Evaluation granule `EMIT_L1B_RAD_001_20260402T045251_2609203_002.nc` (north Guja
 | `002_20260402T045251_005394.tif` | 2435 | no | 0.000 | n/a | 0.000 | n/a |
 | `002_20260402T045251_005395.tif` | 2409 | no | 0.000 | n/a | 0.000 | n/a |
 
-**Deep-learning comparison: MAPL-EMIT** (Google Research + NASA JPL vision transformer, pretrained weights, run locally, 161 s on this laptop). Same NASA plumes, same scoring:
+**Deep-learning comparison: MAPL-EMIT (Google Research + NASA JPL), TF SavedModel v4, run on a Modal GPU**, 161 s inference. Pretrained weights, no retraining. Same NASA plumes, same scoring:
 
 | detector | NASA plumes hit | plume F1 | mean window F1 | patches outside NASA plumes | r vs NASA enhancement |
 |---|---|---|---|---|
 | SPECTRA matched filter (calibrated) | 0 / 2 | 0.000 | 0.000 | 4 | 0.553 |
 | MAPL-EMIT | 0 / 2 | 0.000 | 0.000 | 0 | 0.044 |
 
-MAPL-EMIT patches outside NASA's hand-annotated plumes are not automatically false: the paper reports it finds about 1.5x as many plausible plumes as human analysts. SPECTRA uses MAPL as an independent second detector; agreement between the two raises confidence in a plume.
+Reading this row: MAPL's enhancement output is its predicted plume concentration (non-negative, about 0 outside plumes), not a matched-filter enhancement like NASA L2B (about ±900 ppm·m with noise), so a low correlation is expected and is not a skill measure. The fair test is plumes hit: MAPL's candidate stage proposed patches on this granule, but its vetting kept none. Pretrained weights, no retraining or threshold tuning on our side.
 
 
 ## Data provenance
