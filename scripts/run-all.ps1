@@ -6,6 +6,7 @@ $ErrorActionPreference = "Stop"
 foreach ($v in "PROJ_LIB","PROJ_DATA","GDAL_DATA") { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 # Windows consoles default to cp1252; our scripts print characters like → and σ
 $env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"
+[Console]::OutputEncoding = [Text.Encoding]::UTF8  # read Python output as UTF-8, or arrows in latency.md get garbled
 $root = Split-Path -Parent $PSScriptRoot
 $be = Join-Path $root "backend"
 $py = Join-Path $be ".venv\Scripts\python.exe"

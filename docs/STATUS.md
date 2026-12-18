@@ -1,34 +1,36 @@
 # SPECTRA status tracker
 
-See `docs/HANDOFF.md` for rules, the handbook checklist and the full next-steps list.
+Updated 19 Dec 2026, 02:45 IST. Newest detail is in `docs/WORKLOG.md`; rules and the handbook checklist are in `docs/HANDOFF.md`; model results are in `docs/ML_RESULTS.md` and `EVAL_REPORT.md`.
 
-Updated 18 Dec 2026, 16:45 IST. Tick items as they are done.
+## Handbook deliverables
 
-## Done
-- [x] Plan, runbook, architecture docs
-- [x] Pixel store, EMIT + Sentinel-2 + WorldCover ingest, map tiles
-- [x] Three science engines and confounder classifier
-- [x] Evaluation harness and report generator
-- [x] LangGraph agent, DeepSeek V4.1 Flash on Modal (planner tested live: valid plan in 6 s)
-- [x] Supabase schema, persistence (scene write tested from the laptop via the IPv4 pooler)
-- [x] Desktop app UI in the Eagle Eye design, Tauri shell compiles
-- [x] Real NASA EMIT scene + per-band uncertainty processed on the laptop (0.44 GB peak RAM)
-- [x] Methane pipeline end to end on the laptop (first run: 0/2 plumes at the untuned threshold, r = 0.55 vs NASA)
-- [x] Pitch deck and speaker script
+| Handbook item | Status |
+|---|---|
+| EMIT L2A reflectance + L2B methane plumes via earthaccess | done |
+| Sentinel-2 L2A, 12 bands + SCL, Planetary Computer STAC | done: 13 dates over Nagpur (incl. a cloudy one), 6 over Hingna |
+| Orthorectified data-cube pipeline | done |
+| Absorption signatures across VIS, red-edge, SWIR | done |
+| Confounder suppression: masks + multi-date differencing | done: water false positives 62,613 → 4, crop 40,374 → 3,395 |
+| Click a pixel → full spectrum, temporal change, exportable district brief | done |
+| Side-by-side RGB vs spectral view | done |
+| Severity, trends, local action brief | done |
+| `EVAL_REPORT.md`: confounder rejection, F1 vs NASA L2B, lead time over RGB, latency | done; methane section now has the trained detectors on Delhi NCR (SegFormer 5 / 9 plumes, 7 false alarms, plume F1 0.48) |
+| Live stage: unseen pixels with clouds, roofs, farmland | done on ingested areas; a new area must download first |
+| Curve in < 500 ms | done: 2.3 ms median per click |
+| No memory crash | done: 0.44 GB peak for a full EMIT scene |
 
-## Remaining
-| # | Item | Who | How |
-|---|---|---|---|
-| 1 | Methane rerun with smoothing + threshold chosen on the calibration granule | laptop | `scripts\run-all.ps1` step 4 |
-| 1b | MAPL-EMIT (Google/JPL deep-learning model) on the same scenes, scored the same way | Modal GPU | `scripts\modal-setup.ps1` once, then `scripts.mapl_remote` |
-| 2 | Restore Sentinel-2 sections of EVAL_REPORT.md (laptop has no S2 scenes yet) | laptop | `run-all.ps1` steps 2–3, 6 |
-| 3 | Pixel latency benchmark on the laptop (report section 4 is empty) | laptop | `run-all.ps1` step 5 |
-| 4 | Commit the full report | laptop | `run-all.ps1` step 7 |
-| 5 | First run of the desktop app on Windows | Ayush | `cd app; npm run tauri dev` |
-| 6 | One agent investigation end to end in the app (report writer + Supabase save untested live) | Ayush | Investigate tab, approve plan, download brief |
-| 7 | EMIT ingest from the app's Satellite data page on Windows (only done via scripts so far) | Ayush | Satellite data → EMIT L2A → Nagpur city |
-| 8 | Update deck results slide with methane numbers from EVAL_REPORT.md | Shreeviraj | after item 1 |
-| 9 | Demo rehearsal: lake, roof, field, compare dates, split view, one agent task; warm up DeepSeek | team | — |
-| 10 | Optional: installer build | Ayush | `cd app; npm run tauri build` |
-| 11 | Optional: `npm audit` critical warning in the app dependencies | team | `cd app; npm audit` |
-| 12 | Shreeviraj's own commits (e.g. wider Sentinel-2 time series, demo script) | Shreeviraj | from his machine |
+## Also done
+- Whole Nagpur district map, places to track, click-to-zoom, Mapbox place search
+- Agent asks what to monitor (intake card), one-click demo personas with preloaded sessions
+- LangGraph investigations with approval; continue after approval and after an engine restart
+- Baseline vs our model stated on every layer card, the methane card and the Evaluation page
+- Trained models: PROSAIL hybrid (crops), MDN (lakes, pretrained), U-Net and SegFormer methane detectors (Modal H100)
+- Emission rates in kg/h (IME with ERA5 wind via Planetary Computer, Open-Meteo fallback)
+
+## Open
+| # | Item | Notes |
+|---|---|---|
+| 1 | Crop lead time over RGB is weak (median 0 days) | research under way; see WORKLOG |
+| 2 | Pitch deck | not in this repo; results slide needs the new methane numbers |
+| 3 | Desktop installer (`npm run tauri build`) | optional; the demo runs at http://localhost:1420 |
+| 4 | Time to download a new area a judge picks | not measured on this laptop |

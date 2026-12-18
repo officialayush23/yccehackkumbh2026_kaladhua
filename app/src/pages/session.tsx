@@ -122,7 +122,14 @@ function FieldAnswer({ f }: { f: CropsField }) {
     : status === "healthy" ? "Your crop is doing normally for this field."
     : status === "watch" ? "Your crop is slightly below its usual level: keep an eye on it."
     : `Part of your field is falling behind (${status}).`
-  const cause = f.likely_cause ? CAUSE[f.likely_cause.hint] : undefined
+  const MILD: Record<string, { title: string; text: string }> = {
+    water: { title: "Moisture and chlorophyll a little below usual", text: "Both are slightly below this field's own usual level, not enough to call it stress. Check soil moisture on your next visit." },
+    "water-early": { title: "Moisture a little below usual", text: "Leaf moisture is slightly below usual and chlorophyll is normal. Not stress yet: water early if the soil is dry." },
+    chlorophyll: { title: "Chlorophyll a little below usual", text: "Chlorophyll is slightly below usual and moisture is normal. Not stress yet: look at the leaves on your next visit." },
+  }
+  const hint = f.likely_cause?.hint
+  // the stress level and the cause hint use different cut-offs: on a healthy or watch field, call the dip small
+  const cause = hint ? ((status === "healthy" || status === "watch") && MILD[hint] ? MILD[hint] : CAUSE[hint]) : undefined
   const labels = f.series.map((s) => s.date)
   return (
     <>

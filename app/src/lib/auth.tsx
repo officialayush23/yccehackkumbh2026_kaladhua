@@ -28,8 +28,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const reloadProfiles = React.useCallback(async () => {
-    if (!session?.user) { setProfiles({}); return }
-    const { data } = await supabase.from("sector_profiles").select("sector, persona, goal, area, updated_at")
+    // read the live session: callers may hold this function from before sign-in
+    const { data: cur } = await supabase.auth.getSession()
+    if (!cur.session?.user) { setProfiles({}); return }
+    const { data } = await supabase.from("sector_profiles").select("sector, persona, goal, area, updated_at").eq("user_id", cur.session.user.id)
     const next: Ctx["profiles"] = {}
     for (const p of (data ?? []) as SectorProfile[]) next[p.sector] = p
     setProfiles(next)

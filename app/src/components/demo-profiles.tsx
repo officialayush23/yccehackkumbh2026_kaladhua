@@ -1,6 +1,7 @@
 import * as React from "react"
 import { LoaderIcon } from "lucide-react"
 import { supabase } from "@/lib/supabase"
+import { useAuth } from "@/lib/auth"
 import { SECTOR_LIST, persona as findPersona, type SectorId } from "@/lib/sectors"
 
 const EMAIL = import.meta.env.VITE_DEMO_EMAIL as string | undefined
@@ -17,6 +18,7 @@ const DEMOS: Record<SectorId, string[]> = {
 export function DemoProfiles() {
   const [busy, setBusy] = React.useState<string>()
   const [err, setErr] = React.useState<string>()
+  const { reloadProfiles } = useAuth()
   if (!EMAIL || !PASSWORD) return null
 
   async function open(sector: SectorId, id: string) {
@@ -27,7 +29,10 @@ export function DemoProfiles() {
       if (error) throw error
       const p = findPersona(sector, id)
       const { data: s } = await supabase.from("chat_sessions").select("id, goal").eq("state->>demo", key).limit(1).maybeSingle()
-      await supabase.from("sector_profiles").upsert({ user_id: data.user.id, sector, persona: id, goal: s?.goal ?? p?.goals[0] ?? null, area: { name: "Nagpur" }, updated_at: new Date().toISOString() })
+      const up = await supabase.from("sector_profiles").upsert({ user_id: data.user.id, sector, persona: id, goal: s?.goal ?? p?.goals[0] ?? null, area: { name: "Nagpur" }, updated_at: new Date().toISOString() })
+      if (up.error) throw up.error
+      // sign-in already loaded the previous role; load the one just saved
+      await reloadProfiles()
       window.location.hash = s ? `#/session/${s.id}` : `#/sector/${sector}`
     } catch (e: any) {
       setErr(String(e?.message ?? e))

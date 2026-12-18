@@ -4,6 +4,7 @@ import json
 import platform
 
 from spectra import evaluation
+from spectra.api.evaluation import models as model_results
 
 
 def table(d: dict) -> str:
@@ -60,7 +61,7 @@ Multi-temporal differencing is what removes roofs, quarries and bare soil: they 
 
 {len(lt['dates'])} clear Sentinel-2 dates ({lt['dates'][0]} → {lt['dates'][-1]}), {lt['cropland_pixels']:,} WorldCover cropland pixels. Each index is converted to a robust z-score against the first {lt['baseline_dates']} dates, and a pixel is flagged when z < {lt['z_threshold']}.
 
-| | NDRE (B8A/B05, red-edge) | VARI (B04/B03/B02, RGB only) |
+| | NDRE (790/720 nm red-edge: B07/B05 on Sentinel-2) | VARI (B04/B03/B02, RGB only) |
 |---|---|---|
 | cropland pixels ever flagged | **{lt['ndre_detected_fraction']*100:.1f}%** | {lt['vari_detected_fraction']*100:.1f}% |
 | flagged by this index only | {lt['ndre_only_fraction']*100:.1f}% | n/a |
@@ -86,6 +87,33 @@ SPECTRA flags zero cloud or shadow pixels on this date: the SCL quality mask rem
     md.append("## 4. Interactive pixel-query latency\n")
     md.append(open(a.latency, encoding="utf-8-sig").read() if a.latency else "_Run `python -m scripts.bench_latency --scene <id> -n 1000 > latency.md` against the running app and pass `--latency latency.md`._\n")
     md.append("\n## 5. Methane plumes vs NASA EMIT L2B (Mission C)\n")
+    mr = model_results()
+    det = mr.get("methane_detectors")
+    if det:
+        dl = lambda x: f"{x['hit']} / {x['plumes']}"  # noqa: E731
+        md.append(f"""### 5a. Detectors tested on regions none of them trained on
+
+Test: {det['test']}. Every detector's threshold and minimum size were chosen on Mumbai scenes, then frozen. Truth is NASA's human-reviewed EMIT L2B plume complexes (`EMITL2BCH4PLM`). A plume counts as found when a detection overlaps its outline; a false alarm is a detection that overlaps no NASA plume. Plume-level F1 = 2 × found / (2 × found + missed + false alarms).
+
+| role | detector | setting | Delhi NCR plumes found | Delhi false alarms | Delhi plume F1 | Delhi clean pixels wrongly flagged | Nagpur false alarms (no NASA plumes) |
+|---|---|---|---|---|---|---|---|""")
+        for x in det["rows"]:
+            ours = "(ours)" in x["detector"]
+            d, n = x["delhi"], x.get("nagpur") or {}
+            md.append(f"| {'our model' if ours else 'baseline'} | {x['detector'].replace(' (ours)', '')} | {x['setting']} | **{dl(d)}** | {d['fa']} | {d.get('f1', 0):.3f} | {d.get('clean_px_wrongly_flagged_pct', 0):.3f}% | {n.get('fa', 'n/a')} |")
+        eq = [(x["detector"].replace(" (ours)", ""), x["equal_plumes"]) for x in det["rows"] if x.get("equal_plumes")]
+        if eq:
+            name, e = eq[-1]
+            m5 = e.get("model", {}).get("5")
+            b5 = e.get("baseline", {}).get("5")
+            f5 = e.get("matched_filter", {}).get("5")
+            md.append(f"\nAt equal plumes found (5 of 9, threshold swept on Delhi only for this comparison): {name} needs **{m5}** false alarms, the matched filter {f5}, the NASA enhancement threshold {b5}.")
+        tr = [x for x in det["rows"] if x.get("train_chips")]
+        if tr:
+            t = tr[-1]
+            md.append(f"\nTraining: {t['train_chips']:,} chips from EMIT scenes outside India (NASA L2B enhancement, uncertainty and sensitivity as inputs, NASA plume masks as labels), {t['train_minutes']:.0f} minutes on one {t['gpu']} per model (Modal).")
+        md.append("\nHonest reading: the best model finds 5 of the 9 Delhi plumes and misses 4. With 9 plumes, one plume more or less moves the rate by 11 points. Nagpur has no NASA-confirmed plume in any EMIT pass, so Nagpur only measures false alarms.\n")
+        md.append("### 5b. Earlier study: physics matched filter and MAPL-EMIT on two Gujarat granules\n")
     if a.methane:
         m = json.load(open(a.methane))
         ag, ch, ub = m["agreement_vs_nasa_enhancement"], m["chosen_on_calibration"], m["untuned_baseline"]
@@ -130,14 +158,39 @@ SPECTRA flags zero cloud or shadow pixels on this date: the SCL quality mask rem
         md.append("\n### Consensus detector: MAPL proposes, SPECTRA's physics decides\n")
         md.append(cj["method"] + " Only MAPL's candidate shapes are used, not its output values, so the open question about MAPL's scale does not affect this test.\n")
         md.append("| run (random seed) | p threshold chosen on calibration | calibration plumes hit | calibration false patches | held-out plumes hit | held-out false patches | held-out plume F1 |\n|---|---|---|---|---|---|---|")
-        for r in cj["runs"]:
-            c, e = r["chosen_on_calibration"], r["evaluation"]
-            md.append(f"| {r['seed']} | {c['alpha']} | {c['plumes_detected']} / {c['nasa_plumes']} | {c['false_components']} | **{e['plumes_detected']} / {e['nasa_plumes']}** | {e['false_components']} | {e['object_f1']:.3f} |")
+        for run in cj["runs"]:
+            c, e = run["chosen_on_calibration"], run["evaluation"]
+            md.append(f"| {run['seed']} | {c['alpha']} | {c['plumes_detected']} / {c['nasa_plumes']} | {c['false_components']} | **{e['plumes_detected']} / {e['nasa_plumes']}** | {e['false_components']} | {e['object_f1']:.3f} |")
         b = cj["summary"].get("baselines_on_evaluation") or {}
         if b:
             sm, ml = b.get("spectra_matched_filter_alone", {}), b.get("mapl_alone", {})
             md.append(f"\nOn the same held-out scene, each detector alone: SPECTRA's matched filter {sm.get('plumes_detected')} / {cj['summary']['nasa_plumes']} with {sm.get('false_components')} false patches; MAPL {ml.get('plumes_detected')} / {cj['summary']['nasa_plumes']} with {ml.get('false_components')} false patches.\n")
         md.append(f"Candidates proposed by MAPL: {cj['candidates']['calibration']} on the calibration scene, {cj['candidates']['evaluation']} on the held-out scene. Two scenes are too few to claim a rate; this is a first, honest result.\n")
+    rt = mr.get("retrievals")
+    if rt:
+        s2 = rt["prosail_training"]["sentinel2"]["per_variable"]
+        em = (rt["prosail_training"].get("emit") or {}).get("per_variable", {})
+        nm = {"cab": "leaf chlorophyll (ug/cm2)", "ccc": "canopy chlorophyll", "cw": "leaf water"}
+        md.append("\n## 6. Trained retrieval models (crops and lakes)\n")
+        md.append("### Crops: PROSAIL hybrid retrieval\n\nA neural-network ensemble trained on canopy spectra simulated by PROSPECT-D + 4SAIL. Scored on held-out simulations (not field data).\n")
+        md.append("| variable | our model, Sentinel-2 R2 | our model, EMIT R2 | baseline: NDRE straight-line fit R2 |\n|---|---|---|---|")
+        for k in ("cab", "ccc", "cw"):
+            if k in s2:
+                b = s2[k].get("ndre_linear_baseline") or {}
+                f = lambda v: "n/a" if v is None else f"{v:.2f}"  # noqa: E731
+                md.append(f"| {nm[k]} | **{f(s2[k]['model'].get('r2'))}** | {f((em.get(k) or {}).get('model', {}).get('r2'))} | {f(b.get('r2'))} |")
+        ct = rt.get("prosail_apply", {}).get("confounder_totals_all_dates") or {}
+        pick = lambda k: next((v for n, v in ct.items() if n.startswith(k)), None)  # noqa: E731
+        i, m_ = pick("index + masks + multi-date"), pick("model CCC p10 + masks + multi-date")
+        if i and m_:
+            md.append(f"\nOn real Nagpur fields, share of flagged pixels that are cropland (all dates): index pipeline **{i['precision']*100:.1f}%**, model {m_['precision']*100:.1f}%. The model does not cut false alarms, so crop alerts stay on the index; the model adds chlorophyll and leaf water in units.\n")
+        lk = rt.get("mdn_apply", {}).get("lake_temporal_stability") or {}
+        if lk:
+            md.append("### Lakes: chlorophyll-a from MDN (Pahlevan et al. 2020), pretrained, not validated locally\n")
+            md.append("| lake | median chl-a over dates (mg/m3) | range | agreement with baseline NDCI across dates (Spearman) |\n|---|---|---|---|")
+            for n, v in lk.items():
+                md.append(f"| {n} | {v['median_of_medians']:.0f} | {v['min']:.0f}-{v['max']:.0f} | {v['spearman_lake_median_chla_vs_ndci_over_dates']:.2f} |")
+            md.append("\nNo Nagpur lake samples exist to check these values; the algae class stays on NDCI.\n")
     md.append("\n## Data provenance\n\n" + "\n".join(f"- `{s}`" for s in r["scenes"]) + "\n\nSources: Sentinel-2 L2A via Microsoft Planetary Computer STAC; ESA WorldCover 2021 v200; NASA EMIT via LP DAAC/earthaccess.\n")
     open(a.out, "w", encoding="utf-8").write("\n".join(md))
     print("wrote", a.out)
