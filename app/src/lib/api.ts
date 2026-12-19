@@ -177,6 +177,7 @@ export const api = {
   methaneEvaluation: () => j<Record<string, any>>("/api/eval/methane"),
   runEvaluation: () => j<Record<string, any>>("/api/eval/run", { method: "POST" }),
   areas: () => j<Area[]>("/api/areas"),
+  evalHeadline: () => j<{ metric: string; value: string; kind: string; detail: string; truth: string }[]>("/api/eval/headline"),
   evalModels: () => j<Record<string, any>>("/api/eval/models"),
   layerStats: (sceneId: string, layer: string) => j<LayerStats>(`/api/layers/${sceneId}/${layer}/stats`),
   addArea: (body: { name: string; bbox: number[]; dates?: number; days?: number }) =>

@@ -213,12 +213,33 @@ export function EvaluationPage() {
     api.methaneEvaluation().then(setM).catch(() => undefined)
     api.methaneAnswer().then((x) => setCons(x.consensus)).catch(() => undefined)
     api.evalModels().then(setModels).catch(() => undefined)
+    api.evalHeadline().then(setHead).catch(() => undefined)
     api.ch4Benchmark().then(setBench).catch(() => undefined)
   }, [])
+  const [head, setHead] = React.useState<{ metric: string; value: string; kind: string; detail: string; truth: string }[]>()
   const run = async () => { setBusy(true); try { setR(await api.runEvaluation()); setErr(undefined) } catch (e: any) { setErr(e.message) } setBusy(false) }
   const w = r?.confounders_water, g = r?.confounders_agriculture, lt = r?.lead_time
   return (
     <div className="flex flex-col gap-(--space-grid)">
+      {head?.length ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-[17px]">Headline results</CardTitle>
+            <CardDescription>Each number is read from a result file on this machine and graded against data SPECTRA never reads (ESA WorldCover, NASA's human-reviewed plume list).</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+            {head.map((h) => (
+              <div key={h.metric} className="flex flex-col gap-1 rounded-2xl bg-(--soft) p-4">
+                <span className="text-[12px] text-ink-3 uppercase">{h.kind}</span>
+                <span className="text-[28px] leading-tight font-medium">{h.value}</span>
+                <span className="text-[13.5px] font-medium">{h.metric}</span>
+                <span className="text-[12px] text-ink-2">{h.detail}</span>
+                <span className="text-[11.5px] text-ink-3">Truth: {h.truth}</span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle className="text-[17px]">Evaluation on ingested scenes</CardTitle>

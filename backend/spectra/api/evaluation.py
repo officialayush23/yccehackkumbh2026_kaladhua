@@ -20,6 +20,13 @@ def latest():
     return json.loads(p.read_text())
 
 
+@router.get("/headline")
+def headline():
+    """The strongest measured results, each read from a result file (see metrics_summary.headline)."""
+    from ..metrics_summary import headline as h
+    return h()
+
+
 @router.get("/methane")
 def methane():
     """Methane validation vs NASA L2B (scripts/eval_methane.py), incl. MAPL-EMIT when it has run."""

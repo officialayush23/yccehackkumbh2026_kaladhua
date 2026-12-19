@@ -50,9 +50,64 @@ def _pixel_rows(name: str, x: dict) -> list[str]:
             f"    false positives removed: {_f(x['fp_reduction'], d=2)}"]
 
 
+def headline() -> list[dict]:
+    """The strongest results we measured, each read from a result file and labelled with what it counts.
+    Nothing here is typed in by hand: a missing file drops its row."""
+    d = settings.spectra_data_dir
+    out = []
+    ev = _load(d / "eval_results.json")
+    if ev:
+        w, g = ev["confounders_water"], ev["confounders_agriculture"]
+        pw = _prec(w["spectra_flagged"], w["spectra_false_positives"])
+        out.append({"metric": "Water alarms that land on water", "value": f"{pw * 100:.1f}%", "kind": "precision",
+                    "detail": f"{w['spectra_flagged']:,} flagged, {w['spectra_false_positives']} on land (naive rule: {_prec(w['naive_flagged'], w['naive_false_positives']) * 100:.1f}%)",
+                    "truth": "ESA WorldCover water, never read by SPECTRA"})
+        out.append({"metric": "False water alarms removed", "value": f"{w['fp_reduction'] * 100:.2f}%", "kind": "reduction",
+                    "detail": f"{w['naive_false_positives']:,} -> {w['spectra_false_positives']}", "truth": "ESA WorldCover water"})
+        pn, ps = _prec(g["naive_flagged"], g["naive_false_positives"]), _prec(g["spectra_flagged"], g["spectra_false_positives"])
+        out.append({"metric": "False crop alarms removed", "value": f"{g['fp_reduction'] * 100:.1f}%", "kind": "reduction",
+                    "detail": f"{g['naive_false_positives']:,} -> {g['spectra_false_positives']:,}; precision {pn * 100:.1f}% -> {ps * 100:.1f}% ({ps / pn:.1f}x)",
+                    "truth": "ESA WorldCover cropland"})
+    bm = _load(Path(__file__).resolve().parents[2] / "docs" / "ch4" / "benchmark.json")
+    if bm:
+        for reg in ("mumbai", "delhi"):
+            v = ((bm["regions"].get(reg) or {}).get("0.1") or {}).get("MAPL-EMIT v4 (frozen)")
+            if v and v.get("events"):
+                out.append({"metric": f"Methane sources found by MAPL-EMIT, {reg.title()}", "value": f"{v['events_touched']}/{v['events']}",
+                            "kind": "source recall", "detail": f"{v['source_recall'] * 100:.0f}% of NASA plume sources touched by an alert, {v['granules']} passes",
+                            "truth": "NASA EMIT L2B plume complexes (human-reviewed)"})
+        dv = ((bm["regions"].get("delhi") or {}).get("0.1") or {}).get("MAPL-EMIT v4 + core spectral vetting t>=2 (ours)")
+        dm = ((bm["regions"].get("delhi") or {}).get("0.1") or {}).get("MAPL-EMIT v4 (frozen)")
+        if dv and dm:
+            out.append({"metric": "Confirmed methane alerts that are real, Delhi (unseen)", "value": f"{dv['precision'] * 100:.0f}%", "kind": "precision",
+                        "detail": f"false alerts {dm['touch_false_alerts']} -> {dv['touch_false_alerts']} after our spectrum check; {dv['events_touched']} of {dv['events']} sources confirmed",
+                        "truth": "NASA EMIT L2B plume complexes"})
+        mm = ((bm["regions"].get("mumbai") or {}).get("0.1") or {})
+        a, b = mm.get("MAPL-EMIT v4 (frozen)"), mm.get("MAPL-EMIT v4 + core spectral vetting t>=2 (ours)")
+        if a and b and a["touch_false_alerts_per_granule"]:
+            out.append({"metric": "False methane alerts per pass cut by our check, Mumbai", "value": f"{(1 - b['touch_false_alerts_per_granule'] / a['touch_false_alerts_per_granule']) * 100:.0f}%",
+                        "kind": "reduction", "detail": f"{a['touch_false_alerts_per_granule']:.2f} -> {b['touch_false_alerts_per_granule']:.2f} per pass (Mumbai set the cut-off)",
+                        "truth": "NASA EMIT L2B plume complexes"})
+    sg = _load(d / "ch4seg" / "segformer_s0.json")
+    if sg:
+        m, bl = sg["delhi"]["model"], sg["delhi"]["baseline"]
+        out.append({"metric": "Our SegFormer vs NASA threshold, Delhi NCR (unseen)", "value": f"F1 {m['f1']:.2f} vs {bl['f1']:.2f}", "kind": "plume F1",
+                    "detail": f"{m['hit']}/{m['plumes']} plumes found vs {bl['hit']}/{bl['plumes']}; {m['f1'] / bl['f1']:.1f}x the F1", "truth": "NASA EMIT L2B plume masks"})
+        out.append({"metric": "Clean pixels left alone by SegFormer, Delhi NCR", "value": f"{100 - m['clean_px_wrongly_flagged_pct']:.2f}%", "kind": "specificity",
+                    "detail": f"{m['clean_px']:,} clean pixels; Nagpur pass: {sg['nagpur']['model']['fa']} false alarms", "truth": "NASA EMIT L2B plume masks"})
+    return out
+
+
 def summary() -> str:
     d = settings.spectra_data_dir
     out = ["", "=" * 100, "SPECTRA measured accuracy (from the result files on this machine)", "=" * 100]
+    hl = headline()
+    if hl:
+        out.append("HEADLINE RESULTS")
+        for h in hl:
+            out.append(f"  {h['value']:>14}  {h['metric']}  [{h['kind']}]")
+            out.append(f"  {'':>14}  {h['detail']}; truth: {h['truth']}")
+        out.append("-" * 100)
     ev = _load(d / "eval_results.json")
     if ev:
         out.append(f"Confounder rejection, graded against ESA WorldCover (no SPECTRA rule reads it). Scene {ev['confounders_water']['scene'][:38]}")
