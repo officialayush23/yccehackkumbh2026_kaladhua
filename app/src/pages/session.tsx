@@ -346,7 +346,9 @@ export function SessionPage() {
   const mapRef = React.useRef<maplibregl.Map | undefined>(undefined)
   const [areas, setAreas] = React.useState<Area[]>([])
   const [areaId, setAreaId] = React.useState<string>()
-  const [picker, setPicker] = React.useState<{ method?: Method; monitor?: string[]; place?: string }>()
+  const [picker, setPicker] = React.useState<{ method?: Method; monitor?: string[]; place?: string; n?: number }>()
+  const pickerRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => { if (picker) setTimeout(() => pickerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50) }, [picker])
   const [proposal, setProposal] = React.useState<number[]>()
   const [drawing, setDrawing] = React.useState(false)
   const [watch, setWatch] = React.useState<WatchItem[]>([])
@@ -541,8 +543,8 @@ export function SessionPage() {
             ) : null}
           </div>
           {picker && row ? (
-            <AreaPicker key={JSON.stringify(picker)} sector={row.sector} sessionId={row.id} initial={picker} proposal={proposal} setProposal={setProposal} drawing={drawing} setDrawing={setDrawing} existing={myAreas.filter((x) => !x.pending)}
-              onAdded={(id) => { setPicker(undefined); setAreaId(id); loadAreas() }} onClose={() => setPicker(undefined)} />
+            <div ref={pickerRef} className="scroll-mt-2"><AreaPicker key={JSON.stringify(picker)} sector={row.sector} sessionId={row.id} initial={picker} proposal={proposal} setProposal={setProposal} drawing={drawing} setDrawing={setDrawing} existing={myAreas.filter((x) => !x.pending)}
+              onAdded={(id) => { setPicker(undefined); setAreaId(id); loadAreas() }} onClose={() => setPicker(undefined)} /></div>
           ) : null}
           {loading && !crops && !water && !methane ? <Card title="Reading the satellite data…"><span className="text-[13px] text-ink-3">First answers on a new date take a few seconds.</span></Card> : null}
           {sector === "crops" && p.pointScale && !point ? (
@@ -611,7 +613,11 @@ export function SessionPage() {
         onFly={fly}
         onOpenBrief={(b) => { setBrief(b); setInspector(true); setTab("brief") }}
         onTask={() => setTaskBump((n) => n + 1)}
-        onIntake={(x) => { setProposal(undefined); setDrawing(false); setPicker({ method: x.method, monitor: x.monitor, place: x.place }) }}
+        onIntake={(x) => {
+          setProposal(undefined); setDrawing(false); setPicker({ method: x.method, monitor: x.monitor, place: x.place, n: Date.now() })
+          if (x.method === "draw") toast("Drag a box on the map to mark your area.")
+          if (x.method === "click") toast("Click the map where you want SPECTRA to look.")
+        }}
       />
     </div>
   )

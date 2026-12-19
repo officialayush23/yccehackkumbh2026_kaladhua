@@ -178,7 +178,7 @@ def methane_records(bbox, date_start: str | None = None, date_end: str | None = 
 
     root = settings.spectra_data_dir / "ch4" / "out"
     lo0, la0, lo1, la1 = bbox
-    regions, recs, passes, skipped = [], [], 0, 0
+    regions, recs, passes, skipped, outside = [], [], 0, 0, []
     for idx_p in sorted(root.glob("*/index.json")) if root.exists() else []:
         try:
             idx = json.loads(idx_p.read_text())
@@ -191,6 +191,7 @@ def methane_records(bbox, date_start: str | None = None, date_end: str | None = 
             if not b or not _overlaps(b, bbox):
                 continue
             if (date_start and d < date_start[:10]) or (date_end and d > date_end[:10]):
+                outside.append({"region": idx.get("region"), "date": d, "records": s.get("records"), "confirmed": s.get("confirmed")})
                 continue
             hit = True
             if s.get("status") != "ok":
@@ -222,7 +223,12 @@ def methane_records(bbox, date_start: str | None = None, date_end: str | None = 
            "records": recs[:limit], "records_total": len(recs),
            "rule": "confirmed = clear scene, not cloud, not water, and the plume's own spectrum shows methane; everything else is a candidate for review",
            "nasa_estimate_note": "nasa_estimate is NASA's own emission rate for an overlapping NASA plume (EMIT L2B CH4PLM v002), not SPECTRA's; NASA writes NA for some plumes"}
-    if not regions:
+    out["passes_outside_dates"] = outside
+    if not regions and outside:
+        out["status"] = "no_emit_pass_in_dates"
+        out["hint"] = ("NASA EMIT passed over this area on " + ", ".join(sorted({o["date"] for o in outside}))
+                       + ", outside the dates asked; widen the dates to include it")
+    elif not regions:
         out["status"] = "no_methane_results_for_area"
         out["hint"] = "run python -m scripts.ch4_pipeline --region <name> --bbox ... for this area"
     return out
