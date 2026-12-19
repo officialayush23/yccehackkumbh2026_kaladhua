@@ -72,16 +72,24 @@ def write_composite(scene_id: str, name: str, nms: tuple[float, float, float]) -
     return str(path)
 
 
+CLOUD_VALUE = -9.0  # written into index layers where the scene's mask says cloud, cirrus or shadow: drawn as "not scored"
+CLOUD_BITS = 1 | 2 | 32
+
+
 def write_index(scene_id: str, name: str, fn) -> str:
-    """fn(block[h,w,b], wavelengths) -> float32[h,w]"""
+    """fn(block[h,w,b], wavelengths) -> float32[h,w]. Cloud, cirrus and shadow pixels get CLOUD_VALUE, so the map
+    never colours a cloud as low chlorophyll or dry soil; the stats already skip them."""
     root = settings.scenes_dir / scene_id
     meta = SceneMeta.load(root / "meta.json")
     cube = np.load(root / "cube.npy", mmap_mode="r")
+    mask = np.load(root / "mask.npy", mmap_mode="r") if (root / "mask.npy").exists() else None
     path = root / f"{name}.tif"
     with rasterio.open(path, "w", **_profile(meta, 1, "float32")) as dst:
         for r in range(0, meta.shape[0], 256):
             blk = np.asarray(cube[r : r + 256], dtype=np.float32)
             out = fn(blk, meta.wavelengths).astype(np.float32)
+            if mask is not None:
+                out[(np.asarray(mask[r : r + 256]) & CLOUD_BITS) > 0] = CLOUD_VALUE
             dst.write(out[None], window=((r, r + out.shape[0]), (0, meta.shape[1])))
     _finish_cog(path)
     if name not in meta.layers:

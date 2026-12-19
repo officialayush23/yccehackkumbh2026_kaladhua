@@ -50,3 +50,14 @@ cd backend; .\.venv\Scripts\python -m scripts.write_eval_report
 - `pytest backend\tests` passes
 - Click a cloud, a roof, farmland and water on each demo scene
 - Warm up DeepSeek with one investigation (the first call after idle can take ~45 s while Modal starts)
+
+
+## Accuracy numbers in the terminal
+
+The engine prints every measured metric when it starts. To print them again:
+
+```powershell
+cd backend; .\.venv\Scripts\python.exe -m scripts.show_metrics
+```
+
+Methane: `python -m scripts.fetch_plm_meta` (NASA plume metadata, for NASA's kg/h), `python -m scripts.ch4_build --detector pretrained --regions mumbai delhi nagpur` (records). Index maps after a change to cloud handling: `python -m scripts.rebuild_index_layers` with the engine stopped.

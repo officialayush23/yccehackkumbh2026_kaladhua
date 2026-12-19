@@ -38,6 +38,14 @@ def _tile(path: str, z: int, x: int, y: int, layer: str) -> bytes:
             for i in range(3):
                 rgb[i][sel] = int(col[1 + 2 * i: 3 + 2 * i], 16)
             alpha[sel] = 210
+        # cloud, cirrus or shadow on this pass: grey stripes, "not scored" (see ingest.layers.CLOUD_VALUE)
+        cl = ok & (v <= -8.5)
+        if cl.any():
+            yy, xx = np.indices(v.shape)
+            stripe = ((yy + xx) // 4) % 2 == 0
+            for i, c in enumerate((176, 186, 196)):
+                rgb[i][cl] = np.where(stripe[cl], c, 235)
+            alpha[cl] = 200
         return render(rgb, mask=alpha, img_format="PNG")
     if img.count == 1:
         lo, hi = {"ch4": (0, 1500), "ndci": (-0.2, 0.3)}.get(layer, (-1, 1))

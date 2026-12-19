@@ -62,7 +62,7 @@ function MethaneCard({ m, cons }: { m: any; cons?: any }) {
   return (
     <Card className="lg:col-span-2">
       <CardHeader>
-        <CardTitle>Methane vs NASA EMIT L2B plume complexes</CardTitle>
+        <CardTitle>Earlier methane study: two Gujarat scenes (kept for the record)</CardTitle>
         <CardDescription>
           Scored on {m.eval_granule?.replace(".nc", "")}. SPECTRA's setting ({c ? `${c.smooth_px} px smoothing, ${c.sigma}σ` : "?"}) was chosen on a different granule ({m.calibration_granule?.replace(".nc", "")}).
           {x ? ` MAPL-EMIT: ${x.model}.` : " MAPL-EMIT has not run on this granule yet."}
@@ -80,7 +80,7 @@ function MethaneCard({ m, cons }: { m: any; cons?: any }) {
   )
 }
 
-function Baselines({ r, m, cons }: { r: any; m: any; cons: any }) {
+function Baselines({ r, m, cons, md, bench }: { r: any; m: any; cons: any; md?: any; bench?: any }) {
   const w = r?.confounders_water, g = r?.confounders_agriculture, lt = r?.lead_time, cd = r?.cloudy_date
   const pct = (x?: number, d = 1) => (x == null ? "–" : `${(Math.floor(x * 10 ** (d + 2)) / 10 ** d).toFixed(d)}%`)
   const hits = (cons?.runs ?? []).map((q: any) => q.evaluation.plumes_detected) as number[]
@@ -97,10 +97,24 @@ function Baselines({ r, m, cons }: { r: any; m: any; cons: any }) {
       base: lt ? `RGB flags ${pct(lt.vari_detected_fraction)} of cropland` : "–",
       ours: lt ? `red-edge flags ${pct(lt.ndre_detected_fraction)}; lead median ${lt.lead_days_median ?? "–"} d, mean ${lt.lead_days_mean?.toFixed?.(1) ?? "–"} d` : "–",
       read: "Weak. Red-edge catches more, but is not consistently earlier in an Oct–Dec harvest window with 5–10 day revisits." },
-    { q: "Methane: NASA-confirmed plumes found on an unseen scene", truth: "NASA EMIT L2B plume complexes (human-reviewed)",
-      base: m ? `matched filter alone: ${m.nasa_plumes_detected}/${m.nasa_plumes}; MAPL alone: ${m.mapl_emit?.plumes_detected ?? "–"}/${m.nasa_plumes}` : "–",
-      ours: hits.length ? `consensus ${Math.min(...hits)}/${m?.nasa_plumes}, ${cons.summary.evaluation_false_components.join("–")} false patches` : "–",
-      read: "Weak and small: two test scenes. Every plume is a candidate for a site check." },
+    ...(() => {
+      const rows2 = md?.rows ?? []
+      const nasa = rows2.find((x: any) => x.detector.startsWith("NASA enhancement")), seg = rows2.find((x: any) => /SegFormer/.test(x.detector))
+      const mapl = bench?.regions?.delhi?.find((x: any) => x.method === "MAPL-EMIT v4 (frozen)")
+      const ours = bench?.regions?.delhi?.find((x: any) => x.method.startsWith("MAPL-EMIT v4 + core spectral vetting t>=2"))
+      const out: { q: string; truth: string; base: string; ours: string; read: string }[] = []
+      if (nasa && seg) out.push({ q: "Methane: NASA-confirmed plumes found in a city no detector trained on (Delhi NCR, 27 passes)", truth: "NASA EMIT L2B plume complexes (human-reviewed)",
+        base: `NASA's own enhancement map with a threshold: ${nasa.delhi.hit}/${nasa.delhi.plumes} found, ${nasa.delhi.fa} false alarms`,
+        ours: `our SegFormer: ${seg.delhi.hit}/${seg.delhi.plumes} found, ${seg.delhi.fa} false alarms (plume F1 ${seg.delhi.f1.toFixed(2)} vs ${nasa.delhi.f1.toFixed(2)})`,
+        read: "Better than every baseline on the same test; still misses 4 of 9. One plume moves the rate by 11 points." })
+      if (mapl && ours) out.push({ q: "Methane alerts confirmed by our spectrum check (product path, Delhi, 3 passes)", truth: "NASA EMIT L2B plume complexes",
+        base: `MAPL-EMIT alone: ${mapl.events_touched}/${mapl.events} found, ${mapl.touch_false_alerts} false alerts`,
+        ours: `MAPL + our check: ${ours.events_touched}/${ours.events} confirmed, ${ours.touch_false_alerts} false alerts; the rest are listed for review`,
+        read: "Confirmed alerts are precise; recall comes from the review list, not the confirmed list. Mumbai (used to set the cut-off): 9/10 found by MAPL, 6/10 confirmed with 3 false." })
+      if (!out.length) out.push({ q: "Methane: NASA-confirmed plumes found on an unseen scene", truth: "NASA EMIT L2B plume complexes (human-reviewed)",
+        base: m ? `matched filter alone: ${m.nasa_plumes_detected}/${m.nasa_plumes}` : "–", ours: hits.length ? `consensus ${Math.min(...hits)}/${m?.nasa_plumes}` : "–", read: "Earlier two-scene study." })
+      return out
+    })(),
   ]
   return (
     <Card>
@@ -188,6 +202,7 @@ function Models({ d }: { d: any }) {
 }
 export function EvaluationPage() {
   const [models, setModels] = React.useState<any>()
+  const [bench, setBench] = React.useState<any>()
   const [r, setR] = React.useState<any>()
   const [m, setM] = React.useState<any>()
   const [cons, setCons] = React.useState<any>()
@@ -198,6 +213,7 @@ export function EvaluationPage() {
     api.methaneEvaluation().then(setM).catch(() => undefined)
     api.methaneAnswer().then((x) => setCons(x.consensus)).catch(() => undefined)
     api.evalModels().then(setModels).catch(() => undefined)
+    api.ch4Benchmark().then(setBench).catch(() => undefined)
   }, [])
   const run = async () => { setBusy(true); try { setR(await api.runEvaluation()); setErr(undefined) } catch (e: any) { setErr(e.message) } setBusy(false) }
   const w = r?.confounders_water, g = r?.confounders_agriculture, lt = r?.lead_time
@@ -219,7 +235,7 @@ export function EvaluationPage() {
           </CardContent>
         ) : null}
       </Card>
-      {r ? <Baselines r={r} m={m} cons={cons} /> : null}
+      {r ? <Baselines r={r} m={m} cons={cons} md={models?.methane_detectors} bench={bench} /> : null}
       <Models d={models} />
       <div className="grid grid-cols-1 gap-(--space-grid) lg:grid-cols-2">
         {w ? <Card><CardHeader><CardTitle>Water confounders</CardTitle><CardDescription>Naive: {w.naive_rule} · SPECTRA: {w.spectra_rule}</CardDescription></CardHeader><CardContent><FpTable d={w} /></CardContent></Card> : null}

@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what was asked, what was done, what is left. See `docs/HANDOFF.md` for the overall state.
 
+## 19 Dec 2026, 05:30 IST: investigation status, dashboard and PDF; clouds on maps; terminal metrics; monitoring
+
+| # | Change | Status |
+|---|---|---|
+| 1 | Tasks tray links (`/investigate?id=`) now open that investigation: the page replays it and follows it live. Steps not in the plan say "not asked in this task" instead of looking stuck; a running task says so; times over 1 s show in seconds. Each step is also printed in the engine terminal | done |
+| 2 | Investigation dashboard (`components/brief-dashboard.tsx`): per mission KPIs, line charts (flagged share and median NDRE by date; NDCI by date), lowest-NDRE spots to visit, methane records with NASA's kg/h, confounder KPIs; the LLM brief below it, rendered as formatted text and labelled as written by the language model. The chat run card shows the formatted brief and links to the dashboard | done |
+| 3 | PDF / HTML brief (`spectra/reports.py`) rebuilt: KPI tiles, static SVG charts that print, tables, formatted narrative, source scenes; Markdown export has per-date tables | done, checked as a rendered page |
+| 4 | Crop and water engines: hotspot samples are now the 50 most extreme pixels, one per 1 km cell (they all came from the first rows read before); crop result adds median NDRE of green pixels | done |
+| 5 | Clouds on index maps: NDVI / NDRE / NDMI / NDCI / NDTI / MNDWI layers mark cloud, cirrus and shadow pixels as "not scored" (grey stripes) instead of colouring them as low chlorophyll or dry. 25 scenes rebuilt with `python -m scripts.rebuild_index_layers`. Stats already skipped them | done |
+| 6 | Engine terminal: prints every measured metric at startup (precision, recall, F1, false-positive reduction) via `spectra/metrics_summary.py`; also `python -m scripts.show_metrics`. Polling requests (`/health`, `/api/ingest`, tiles) are no longer logged | done |
+| 7 | Monitoring: the place picker can watch an area that is already downloaded (no download); "Follow me" on the session map shows your live position and reads the satellite pixel under you when you are inside an analysed area | done, type-checked |
+| 8 | Evaluation page: the methane rows of "What we compare against" now show the Delhi NCR results (SegFormer 5/9 vs NASA threshold 1/9; MAPL + our check 1/4 confirmed with 0 false vs MAPL 3/4 with 11 false; Mumbai 9/10 found by MAPL); the old two-scene Gujarat card is titled as the earlier study | done |
+
 ## 19 Dec 2026, 05:00 IST: DeepSeek limits raised; NASA's kg/h on methane records
 
 | # | Change | Status |

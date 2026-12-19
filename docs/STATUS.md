@@ -1,6 +1,6 @@
 # SPECTRA status tracker
 
-Updated 19 Dec 2026, 02:45 IST. Newest detail is in `docs/WORKLOG.md`; rules and the handbook checklist are in `docs/HANDOFF.md`; model results are in `docs/ML_RESULTS.md` and `EVAL_REPORT.md`.
+Updated 19 Dec 2026, 05:30 IST. Newest detail is in `docs/WORKLOG.md`; rules and the handbook checklist are in `docs/HANDOFF.md`; model results are in `docs/ML_RESULTS.md` and `EVAL_REPORT.md`.
 
 ## Handbook deliverables
 
@@ -30,7 +30,8 @@ Updated 19 Dec 2026, 02:45 IST. Newest detail is in `docs/WORKLOG.md`; rules and
 ## Open
 | # | Item | Notes |
 |---|---|---|
-| 1 | Crop lead time over RGB is weak (median 0 days) | research under way; see WORKLOG |
+| 1 | Crop lead time over RGB is weak (median 0 days) | researched: with matched false-alarm rates red-edge is not earlier in Oct-Dec; the defensible claim is sensitivity in dense canopy (3.6x NDRE, 4.3x PROSAIL CCC vs VARI). Needs a dated growing-season stress event |
+| 1b | Cloud gaps: a pass under cloud is not scored, but a field can change during a run of cloudy passes | show the last clear date and days since; Sentinel-1 radar (sees through cloud) is the standard fix, not built |
 | 2 | Pitch deck | not in this repo; results slide needs the new methane numbers |
 | 3 | Desktop installer (`npm run tauri build`) | optional; the demo runs at http://localhost:1420 |
 | 4 | Time to download a new area a judge picks | not measured on this laptop |

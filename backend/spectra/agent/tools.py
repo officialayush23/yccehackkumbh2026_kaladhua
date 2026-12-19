@@ -79,12 +79,33 @@ def check_scene_quality(scene_id: str) -> dict:
     }
 
 
+def _spread_samples(sc, rc: list, vals: list, lowest: bool, n: int = 50, cell_px: int = 50) -> list:
+    """The n most extreme pixels, at most one per cell (cell_px x cell_px pixels, 1 km at 20 m), so hotspots come
+    from the whole area instead of the first rows read."""
+    if not rc:
+        return []
+    order = np.argsort(vals)
+    if not lowest:
+        order = order[::-1]
+    seen, out = set(), []
+    for i in order:
+        r, c = rc[i]
+        key = (r // cell_px, c // cell_px)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(sc.rc_to_lonlat(int(r), int(c)) + (round(vals[i], 4),))
+        if len(out) >= n:
+            break
+    return out
+
+
 def run_agriculture(scene_id: str, ndre_stress: float = 0.25) -> dict:
     """Single-date screen: vegetated pixels with low red-edge chlorophyll response.
     Multi-date baselines (robust z) run in compare_dates when >1 scene exists."""
     wl = cache.get(scene_id).meta.wavelengths
     veg = flagged = 0
-    hot = []
+    pts, vals, ndre_all = [], [], []
     for r0, blk, sc in _iter_blocks(scene_id):
         ndvi = nd(band(blk, wl, 860), band(blk, wl, 665))
         ndre = nd(band(blk, wl, 790), band(blk, wl, 720))
@@ -92,11 +113,18 @@ def run_agriculture(scene_id: str, ndre_stress: float = 0.25) -> dict:
         f = v & (ndre < ndre_stress)
         veg += int(v.sum())
         flagged += int(f.sum())
-        for rr, cc in zip(*np.where(f)):
-            if len(hot) < 200:
-                hot.append(sc.rc_to_lonlat(r0 + rr * 2, cc * 2) + (float(ndre[rr, cc]),))
+        ndre_all.append(ndre[v])
+        rr, cc = np.where(f)
+        pts += [(r0 + r * 2, c * 2) for r, c in zip(rr, cc)]
+        vals += [float(x) for x in ndre[rr, cc]]
+    sc = cache.get(scene_id)
+    hot = _spread_samples(sc, pts, vals, lowest=True)
+    na = np.concatenate(ndre_all) if ndre_all else np.array([])
+    na = na[np.isfinite(na)]
     return {"engine": "agriculture", "scene_id": scene_id, "vegetated_px": veg, "flagged_px": flagged,
-            "flagged_fraction": round(flagged / max(veg, 1), 4), "ndre_threshold": ndre_stress, "samples": hot[:50]}
+            "flagged_fraction": round(flagged / max(veg, 1), 4), "ndre_threshold": ndre_stress,
+            "ndre_median_vegetated": round(float(np.median(na)), 4) if na.size else None,
+            "samples": hot, "sampling": "every 2nd pixel; samples are the 50 lowest-NDRE flagged pixels, at most one per 1 km cell"}
 
 
 def run_water(scene_id: str) -> dict:
@@ -110,14 +138,14 @@ def run_water(scene_id: str) -> dict:
         ndci = nd(band(blk, wl, 705), band(blk, wl, 665))
         n += int(w.sum())
         vals.append(ndci[w])
-        for rr, cc in zip(*np.where(w & (ndci > 0.2))):
-            if len(hot) < 200:
-                hot.append(sc.rc_to_lonlat(r0 + rr * 2, cc * 2) + (float(ndci[rr, cc]),))
+        rr, cc = np.where(w & (ndci > 0.2))
+        hot += [(r0 + r * 2, c * 2, float(ndci[r, c])) for r, c in zip(rr, cc)]
     v = np.concatenate(vals) if vals else np.array([])
     v = v[np.isfinite(v)]
+    samples = _spread_samples(cache.get(scene_id), [(a, b) for a, b, _ in hot], [x for _, _, x in hot], lowest=False)
     return {"engine": "water", "scene_id": scene_id, "water_px": n,
             "ndci_p50": float(np.median(v)) if v.size else None, "ndci_p95": float(np.percentile(v, 95)) if v.size else None,
-            "bloom_risk_px": int((v > 0.2).sum()), "samples": hot[:50], "calibration": "uncalibrated-relative"}
+            "bloom_risk_px": int((v > 0.2).sum()), "samples": samples, "calibration": "uncalibrated-relative"}
 
 
 def run_methane(scene_id: str) -> dict:

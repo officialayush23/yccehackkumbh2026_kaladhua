@@ -1,5 +1,5 @@
 import * as React from "react"
-import type maplibregl from "maplibre-gl"
+import maplibregl from "maplibre-gl"
 import { Link, useParams } from "react-router-dom"
 import { ArrowRightIcon, CrosshairIcon, ListChecksIcon, LoaderIcon, MapPinIcon, PencilIcon, ShieldCheckIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -430,6 +430,34 @@ export function SessionPage() {
     } catch { /* outside the photo */ }
   }
 
+  // "Follow me": the phone or laptop position, live; inside an analysed area the pixel under the person is read
+  const [live, setLive] = React.useState(false)
+  const lastLive = React.useRef<[number, number]>(undefined)
+  React.useEffect(() => {
+    if (!live) return
+    if (!navigator.geolocation) { toast.error("This browser cannot share its location."); setLive(false); return }
+    let marker: maplibregl.Marker | undefined
+    const id = navigator.geolocation.watchPosition((pos) => {
+      const lon = pos.coords.longitude, lat = pos.coords.latitude, m = mapRef.current
+      if (!m) return
+      if (!marker) {
+        const el = document.createElement("div")
+        el.style.cssText = "width:16px;height:16px;border-radius:50%;background:#1E88E5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(30,136,229,.25)"
+        marker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(m)
+        m.flyTo({ center: [lon, lat], zoom: 15, duration: 900 })
+      } else marker.setLngLat([lon, lat])
+      const prev = lastLive.current
+      if (prev && Math.hypot((prev[0] - lon) * 104000, (prev[1] - lat) * 111000) < 30) return  // moved less than 30 m
+      lastLive.current = [lon, lat]
+      const inside = myAreas.find((x) => !x.pending && lon >= x.bbox[0] && lon <= x.bbox[2] && lat >= x.bbox[1] && lat <= x.bbox[3])
+      if (!inside) { toast(`You are at ${lat.toFixed(4)}, ${lon.toFixed(4)}, outside the analysed areas.`, { action: { label: "Watch this place", onClick: () => { setPicker({ method: "location" }) } } }); return }
+      if (inside.id !== area?.id) { setAreaId(inside.id); setSceneId(undefined) }
+      if (sector === "crops") setPoint([lon, lat])
+      inspect(lon, lat)
+    }, (e) => { toast.error(`Location: ${e.message}`); setLive(false) }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 })
+    return () => { navigator.geolocation.clearWatch(id); marker?.remove(); lastLive.current = undefined }
+  }, [live, myAreas.length, area?.id, sector])
+
   const onMapClick = (lon: number, lat: number) => {
     const bb = scene?.bbox
     if (picker) { setProposal(squareAround(lon, lat, 6)); return }
@@ -495,6 +523,7 @@ export function SessionPage() {
               {myAreas.filter((a) => !a.pending).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.dates.length} pass{a.dates.length === 1 ? "" : "es"}</option>)}
             </select>
             <Button size="sm" variant="outline" onClick={() => setPicker(picker ? undefined : {})}>{picker ? "Close" : "Add a place"}</Button>
+            <Button size="sm" variant={live ? "default" : "outline"} onClick={() => setLive((v) => !v)} title="Show where you are, live, and read the satellite pixel under you">{live ? "Following you" : "Follow me"}</Button>
             {myAreas.filter((a) => a.pending).map((a) => (
               <span key={a.id} className="flex w-full items-center gap-2 text-[12px] text-ink-2">
                 {["queued", "running"].includes(a.status ?? "") ? <LoaderIcon className="size-3.5 animate-spin" /> : null}
@@ -512,7 +541,7 @@ export function SessionPage() {
             ) : null}
           </div>
           {picker && row ? (
-            <AreaPicker key={JSON.stringify(picker)} sector={row.sector} sessionId={row.id} initial={picker} proposal={proposal} setProposal={setProposal} drawing={drawing} setDrawing={setDrawing}
+            <AreaPicker key={JSON.stringify(picker)} sector={row.sector} sessionId={row.id} initial={picker} proposal={proposal} setProposal={setProposal} drawing={drawing} setDrawing={setDrawing} existing={myAreas.filter((x) => !x.pending)}
               onAdded={(id) => { setPicker(undefined); setAreaId(id); loadAreas() }} onClose={() => setPicker(undefined)} />
           ) : null}
           {loading && !crops && !water && !methane ? <Card title="Reading the satellite data…"><span className="text-[13px] text-ink-3">First answers on a new date take a few seconds.</span></Card> : null}

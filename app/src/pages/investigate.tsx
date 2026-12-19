@@ -7,6 +7,8 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Textarea } from "@/components/ui/textarea"
 import { api, followInvestigation, reportUrl } from "@/lib/api"
 import { DocFrame } from "@/components/doc-frame"
+import { BriefDashboard, BriefText } from "@/components/brief-dashboard"
+import { useSearchParams } from "react-router-dom"
 
 type Step = { node: string; status: string; ms: number; detail?: unknown }
 
@@ -36,6 +38,9 @@ export function InvestigatePage() {
   const [doc, setDoc] = React.useState(false)
   const [steps, setSteps] = React.useState<Step[]>([])
   const [report, setReport] = React.useState<string>()
+  const [facts, setFacts] = React.useState<any>()
+  const [plan, setPlan] = React.useState<any>()
+  const [params] = useSearchParams()
   const [pending, setPending] = React.useState<{ id: string; plan: any }>()
   const [invId, setInvId] = React.useState<string>()
   const [busy, setBusy] = React.useState(false)
@@ -49,15 +54,24 @@ export function InvestigatePage() {
     stopRef.current?.()
     stopRef.current = followInvestigation(id, since, (m) => {
       if (m.type === "step") setSteps((s) => [...s, ...m.log])
-      if (m.type === "interrupt") setPending({ id, plan: m.data?.[0]?.plan })
-      if (m.report) setReport(m.report.narrative)
+      if (m.type === "interrupt") { setPending({ id, plan: m.data?.[0]?.plan }); setPlan(m.data?.[0]?.plan) }
+      if (m.report) { setReport(m.report.narrative); setFacts(m.report.facts); if (m.report.facts?.plan) setPlan(m.report.facts.plan) }
       if (m.type === "error") setErr(m.error)
     }, (final, seq) => { seqRef.current = seq; if (final) setBusy(false) },
     (msg) => { setErr(msg); setBusy(false) })
   }
 
+  // opened from the Tasks tray (/investigate?id=...): replay that investigation and follow it live
+  React.useEffect(() => {
+    const id = params.get("id")
+    if (!id || id === invId) return
+    setSteps([]); setReport(undefined); setFacts(undefined); setPlan(undefined); setPending(undefined); setErr(undefined)
+    setInvId(id); setBusy(true); seqRef.current = 0
+    listen(id, 0)
+  }, [params])
+
   const run = async () => {
-    setSteps([]); setReport(undefined); setPending(undefined); setErr(undefined); setBusy(true)
+    setSteps([]); setReport(undefined); setFacts(undefined); setPlan(undefined); setPending(undefined); setErr(undefined); setBusy(true)
     try {
       const { id } = await api.startInvestigation(task)
       setInvId(id)
@@ -123,18 +137,27 @@ export function InvestigatePage() {
           <ol className="flex flex-col">
             {GRAPH.map((g) => {
               const s = byNode.get(g.id)
+              const mission = ({ run_agriculture: "agriculture", run_water: "water", run_methane: "methane" } as Record<string, string>)[g.id]
+              const notAsked = !s && mission && plan?.missions && !plan.missions.includes(mission)
               const color = !s ? "var(--nc-dot)" : s.status === "failed" ? "var(--fail-dot)" : s.status === "skipped" ? "var(--nc-dot)" : s.status === "inconclusive" ? "var(--review-dot)" : "var(--pass-dot)"
               return (
                 <li key={g.id} className="flex items-center gap-3 border-b border-line py-2 text-[13px]">
                   {s ? <span className="size-2.5 rounded-full" style={{ background: color }} /> : <CircleDashedIcon className="size-3 text-ink-3" />}
                   <span className={s ? "text-foreground" : "text-ink-3"}>{g.label}</span>
                   {g.llm ? <Badge variant="phys">LLM</Badge> : null}
-                  <span className="ml-auto font-mono text-[11.5px] text-ink-3 tabular-nums">{s ? `${s.status} · ${s.ms} ms` : ""}</span>
+                  <span className="ml-auto font-mono text-[11.5px] text-ink-3 tabular-nums">{s ? `${s.status} · ${s.ms >= 1000 ? `${(s.ms / 1000).toFixed(1)} s` : `${s.ms} ms`}` : notAsked ? "not asked in this task" : busy ? "waiting" : ""}</span>
                 </li>
               )
             })}
           </ol>
-          {report ? <pre className="max-h-[480px] overflow-auto rounded-2xl bg-(--soft) p-4 text-[13px] leading-relaxed whitespace-pre-wrap">{report}</pre> : null}
+          {busy && !report && !pending ? <span className="text-[12.5px] text-ink-3">Running: the next step lights up when it finishes. You can leave this page; the task keeps running and stays in Tasks.</span> : null}
+          {facts ? <BriefDashboard facts={facts} /> : null}
+          {report ? (
+            <div className="flex flex-col gap-2 rounded-2xl border border-line p-4">
+              <span className="text-[11.5px] font-medium text-ink-3 uppercase">District brief · written by the language model from the numbers above</span>
+              <BriefText text={report} />
+            </div>
+          ) : null}
         </CardContent>
       </Card>
     </div>

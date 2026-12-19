@@ -51,12 +51,14 @@ def _run(inv_id: str, payload):
                 if node == "__interrupt__":
                     msg = {"type": "interrupt", "data": [i.value for i in upd]}
                     interrupted = True
+                    print(f"[investigation {inv_id[:8]}] waiting for your approval in the app", flush=True)
                     persist.update_investigation(inv_id, "awaiting_approval")
                 else:
                     upd = upd or {}
                     msg = {"type": "step", "node": node, "log": upd.get("log", [])}
                     for st in msg["log"]:
                         persist.log_step(inv_id, st)
+                        print(f"[investigation {inv_id[:8]}] {st.get('node')}: {st.get('status')} in {st.get('ms', 0):.0f} ms", flush=True)
                     if node == "validate_plan":
                         persist.update_investigation(inv_id, "failed" if upd.get("plan_errors") else "running", upd.get("plan"))
                     if node == "write_report":

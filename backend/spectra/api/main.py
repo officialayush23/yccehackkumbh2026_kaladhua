@@ -27,10 +27,25 @@ async def _any_error(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": f"{type(exc).__name__}: {exc}"})
 
 
+class _QuietPolling(logging.Filter):
+    """Keep the terminal readable: drop the app's every-few-seconds polls and map tiles from the access log."""
+    NOISE = ('"GET /health ', '"GET /api/ingest HTTP', '"GET /api/ingest/disk/usage', '"GET /tiles/', '"GET /api/context/tiles/', '"OPTIONS ')
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        return not any(n in msg for n in self.NOISE)
+
+
 @app.on_event("startup")
 def _prebuild():
     from ..ingest.layers import prebuild_all
+    from ..metrics_summary import summary
 
+    logging.getLogger("uvicorn.access").addFilter(_QuietPolling())
+    try:
+        print(summary(), flush=True)
+    except Exception as e:  # the metrics table must never stop the engine
+        print(f"metrics summary unavailable: {e}", flush=True)
     threading.Thread(target=prebuild_all, daemon=True, name="prebuild-layers").start()
     threading.Thread(target=areas.prewarm_basemap, daemon=True, name="prewarm-basemap").start()
 

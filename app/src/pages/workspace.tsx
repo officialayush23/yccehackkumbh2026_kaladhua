@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom"
+import { BriefText } from "@/components/brief-dashboard"
 import * as React from "react"
 import type maplibregl from "maplibre-gl"
 import { ArrowUpIcon, BotIcon, HistoryIcon, PlusIcon, CheckIcon, CircleDashedIcon, CloudIcon, FileTextIcon, LayersIcon, MicroscopeIcon, SparklesIcon, XIcon } from "lucide-react"
@@ -203,7 +205,8 @@ export function RunView({ id, onBrief }: { id: string; onBrief: () => void }) {
         </div>
       ) : null}
       {err ? <span className="text-fail">{err}</span> : null}
-      {report ? <p className="whitespace-pre-wrap text-ink-2">{report.slice(0, 900)}{report.length > 900 ? "…" : ""}</p> : null}
+      {report ? <div className="max-h-72 overflow-auto rounded-xl bg-card p-3"><BriefText text={report} /></div> : null}
+      <Link to={`/investigate?id=${id}`} className="text-blue-2">Open the dashboard with charts and KPIs</Link>
       {done ? <div className="flex gap-2"><a className="text-blue-2" href={reportUrl(id, "md")} download>Download brief</a><button className="text-blue-2" onClick={onBrief}>Open district brief</button></div> : null}
     </div>
   )

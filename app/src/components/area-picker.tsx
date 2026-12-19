@@ -3,7 +3,7 @@ import { CrosshairIcon, LoaderIcon, LocateFixedIcon, SearchIcon, SquareDashedIco
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { api } from "@/lib/api"
+import { api, type Area } from "@/lib/api"
 import type { SectorId } from "@/lib/sectors"
 import { addWatch, bboxKm, myLocation, searchPlaces, squareAround, type Place } from "@/lib/watch"
 
@@ -41,10 +41,12 @@ type Props = {
   setDrawing: (on: boolean) => void
   onAdded: (areaId: string) => void
   onClose: () => void
+  /** areas already downloaded on this machine: watch one without downloading again */
+  existing?: Area[]
 }
 
 /** Tell SPECTRA where to look: search a place, use my location, draw a box or click the map; then what to watch there. */
-export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, drawing, setDrawing, onAdded, onClose }: Props) {
+export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, drawing, setDrawing, onAdded, onClose, existing }: Props) {
   const [q, setQ] = React.useState(initial?.place ?? "")
   const [results, setResults] = React.useState<Place[]>()
   const [busy, setBusy] = React.useState<string>()
@@ -91,6 +93,16 @@ export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, 
     } catch (e: any) { toast.error(e.message) } finally { setBusy(undefined) }
   }
 
+  async function watchExisting(a: Area) {
+    setBusy(`have:${a.id}`)
+    try {
+      await addWatch({ session_id: sessionId, sector, kind: "area", name: a.name, bbox: a.bbox, monitor, source: "picked", area_id: a.id })
+      toast.success(`Watching ${a.name}: ${a.dates.length} passes already on this machine, nothing to download.`)
+      setProposal(undefined); setDrawing(false)
+      onAdded(a.id)
+    } catch (e: any) { toast.error(`Could not save the place: ${e.message}`) } finally { setBusy(undefined) }
+  }
+
   const km = proposal ? bboxKm(proposal) : undefined
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-5">
@@ -120,6 +132,19 @@ export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, 
           <span className="flex items-center gap-1 text-[12px] text-ink-3"><CrosshairIcon className="size-3.5" />or click the map outside the blue boxes</span>
         </div>
       </div>
+
+      {existing?.length ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[12.5px] text-ink-2">Or watch an area that is already downloaded (no wait):</span>
+          <div className="flex flex-wrap gap-1.5">
+            {existing.map((a) => (
+              <Button key={a.id} size="sm" variant="outline" disabled={!monitor.length || busy === `have:${a.id}`} onClick={() => watchExisting(a)}>
+                {busy === `have:${a.id}` ? <LoaderIcon className="animate-spin" /> : null}{a.name} · {a.dates.length} passes
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] font-medium">2. What should SPECTRA watch there?</span>

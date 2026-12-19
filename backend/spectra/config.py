@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     # the deployed model accepts a 1M-token context, so these are our limits, not the model's
     llm_max_tokens: int = 16384
     llm_facts_chars: int = 60000
-    llm_effort_plan: str = "medium"    # planner (JSON plan)
+    llm_effort_plan: str = "low"       # planner (JSON plan); "medium" took 47 s per plan on the Modal deployment, "low" about 4 s
     llm_effort_report: str = "high"    # district brief
     llm_effort_chat: str = "low"       # chat routing and replies: kept low so answers arrive in seconds
     modal_key: str | None = None

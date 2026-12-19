@@ -101,7 +101,8 @@ export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, 
     loaded.current = sessionId
     setMsgs([])
     sessionMessages(sessionId).then((m) => {
-      if (m.length) setMsgs(m.map((x) => ({ role: x.role, text: x.text, cards: x.cards ?? undefined, intent: x.intent, router: x.router, ms: x.ms })))
+      // keep anything sent while the history was loading (otherwise a fresh question and its run card vanish)
+      if (m.length) setMsgs((cur) => [...m.map((x) => ({ role: x.role, text: x.text, cards: x.cards ?? undefined, intent: x.intent, router: x.router, ms: x.ms })), ...cur])
       else send("hi", true)
     }).catch(() => send("hi", true))
   }, [sessionId])
