@@ -117,14 +117,14 @@ export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, 
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium">1. Where?</span>
+        <span className="text-[13px] font-medium">1. Where? <span className="font-normal text-ink-3">Find a real place, or draw a box. You name it in step 3.</span></span>
         <form onSubmit={(e) => { e.preventDefault(); search() }} className="flex gap-1.5">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Village, taluka, lake or landmark" className="h-9 flex-1 rounded-full bg-(--soft) px-3.5 text-[13px] outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a real place: village, taluka, lake" className="h-9 flex-1 rounded-full bg-(--soft) px-3.5 text-[13px] outline-none" />
           <Button type="submit" size="sm" variant="outline" disabled={busy === "search"}>{busy === "search" ? <LoaderIcon className="animate-spin" /> : <SearchIcon />}Search</Button>
         </form>
         {results ? (
           <div className="flex flex-col gap-1">
-            {results.length === 0 ? <span className="text-[12.5px] text-ink-3">Nothing found inside Nagpur district.</span> : results.map((p, i) => (
+            {results.length === 0 ? <span className="text-[12.5px] text-ink-3">No place called that inside Nagpur district. To use your own name, draw a box instead and type the name in step 3.</span> : results.map((p, i) => (
               <button key={i} onClick={() => choose(p)} className="flex flex-col rounded-xl bg-(--soft) px-3 py-1.5 text-left text-[12.5px] hover:bg-(--line)">
                 <b className="font-medium">{p.name}</b><span className="truncate text-ink-3">{p.detail}</span>
               </button>
@@ -165,7 +165,7 @@ export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, 
       {proposal ? (
         <div className="flex flex-col gap-2 rounded-xl bg-(--soft) p-3">
           <span className="text-[13px] font-medium">3. Confirm</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name this place" className="h-9 rounded-full bg-card px-3.5 text-[13px] outline-none" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name for this place, e.g. testsite2" className="h-9 rounded-full bg-card px-3.5 text-[13px] outline-none" />
           <span className="text-[12px] text-ink-2">Box {km?.[0]} × {km?.[1]} km (yellow on the map). SPECTRA downloads the {dates} clearest Sentinel-2 passes of the last 90 days for it in the background, about 1 to 2 minutes per pass.</span>
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
             {sector === "methane" ? null : <label className="flex items-center gap-1.5">Passes <select value={dates} onChange={(e) => setDates(+e.target.value)} className="rounded-full bg-card px-2 py-1">{[4, 6, 8, 10].map((n) => <option key={n}>{n}</option>)}</select></label>}
