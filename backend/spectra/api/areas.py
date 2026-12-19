@@ -76,7 +76,9 @@ def areas():
         out.append(g)
     pending = [a for a in _registry() if a.get("job") and not any(o["id"] == a["id"] for o in out)]
     for a in pending:
-        job = ingest_api._jobs.get(a["job"], {})
+        job = ingest_api._jobs.get(a["job"])
+        if job is None:  # the engine restarted while this download ran: the job is gone, say so plainly
+            job = {"status": "failed", "message": "the download stopped when the engine restarted; add the place again"}
         out.append({"id": a["id"], "bbox": a["bbox"], "instrument": "Sentinel-2", "scene_ids": [], "dates": [], "name": a["name"],
                     "latest": None, "pending": True, "job": a["job"], "status": job.get("status", "unknown"), "message": job.get("message")})
     return out

@@ -34,13 +34,19 @@ def classify(spec: np.ndarray, wl, qflag: int | None = None) -> dict:
     }
     reasons: list[str] = []
 
-    if qflag:
-        if qflag & (Q_CLOUD | Q_DILATED):
-            return {"class": "cloud", "reasons": ["product cloud mask"], "features": f}
-        if qflag & Q_CIRRUS:
-            return {"class": "cirrus", "reasons": ["product cirrus mask"], "features": f}
-        if qflag & Q_SHADOW:
-            return {"class": "shadow", "reasons": ["product shadow mask (SCL=3)"], "features": f}
+    if qflag and qflag & (Q_CLOUD | Q_DILATED | Q_CIRRUS | Q_SHADOW):
+        # A mask wins: nothing under it is scored. Say what the spectrum would read as without the mask,
+        # and every other mask flag set on the pixel, so a mixed pixel is explained, not hidden.
+        flags = [n for n, b in (("cloud", Q_CLOUD | Q_DILATED), ("cirrus", Q_CIRRUS), ("shadow", Q_SHADOW), ("water", Q_WATER)) if qflag & b]
+        top = flags[0]
+        under = classify(spec, wl, None)
+        out = {"class": top, "reasons": [f"product {top} mask" + (" (SCL=3)" if top == "shadow" else "")], "features": f,
+               "also_flagged": flags[1:], "not_scored": True,
+               "underneath": {"class": under["class"], "reasons": under["reasons"],
+                              "note": "what the spectrum reads as without the mask; not scored, because "
+                                      + {"cloud": "cloud blocks the ground", "cirrus": "thin cloud changes every index",
+                                         "shadow": "shadow darkens every band"}[top]}}
+        return out
 
     # Cloud: bright, spectrally flat ("white") in VIS, bright in SWIR1
     if vis > 0.25 and f["whiteness"] < 0.12 and swir1 > 0.2 and f["ndvi"] < 0.3:

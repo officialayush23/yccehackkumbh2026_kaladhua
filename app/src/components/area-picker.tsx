@@ -58,13 +58,18 @@ export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, 
   React.useEffect(() => {
     if (initial?.method === "draw") setDrawing(true)
     if (initial?.method === "location") locate()
-    if (initial?.method === "search" && initial.place) search(initial.place)
+    if (initial?.method === "search" && initial.place) search(initial.place, true)
   }, [])
 
-  async function search(text = q) {
+  async function search(text = q, pickFirst = false) {
     if (!text.trim()) return
     setBusy("search")
-    try { setResults(await searchPlaces(text)) } catch (e: any) { toast.error(e.message) } finally { setBusy(undefined) }
+    try {
+      const found = await searchPlaces(text)
+      // asked for by name in the chat: mark the best match on the map at once; the other matches stay listed to switch
+      if (pickFirst && found.length) { choose(found[0]); setResults(found.length > 1 ? found.slice(1) : undefined) }
+      else setResults(found)
+    } catch (e: any) { toast.error(e.message) } finally { setBusy(undefined) }
   }
 
   async function locate() {

@@ -301,6 +301,9 @@ export function ExplorePage() {
                     const m = REASON_MEANING.find(([re]) => re.test(r))?.[1]
                     return <li key={r}><span className="font-mono">{r.replace(">", " > ").replace("<", " < ")}</span>{m ? <span className="text-ink-3"> · {m}</span> : null}</li>
                   })}</ul>
+                  {px.classification.underneath ? (
+                    <p className="text-[12.5px] text-ink-2">Underneath the {px.classification.class}{px.classification.also_flagged?.length ? ` (also flagged: ${px.classification.also_flagged.join(", ")})` : ""}, the curve reads as <b className="font-medium">{px.classification.underneath.class.replace("_", " ")}</b> ({px.classification.underneath.reasons.join("; ")}). Not scored: {px.classification.underneath.note.split("because ")[1]}.</p>
+                  ) : null}
                   {px.classification.class === "vegetation" && ["built_up", "bare"].includes(px.reference_match?.[0]?.reference ?? "") ? (
                     <p className="text-[12.5px] text-ink-3">Mixed pixel: there is enough green to count as vegetation, but the curve's shape is closest to {px.reference_match![0].reference.replace("_", " ")}. One 20 m pixel here likely holds trees and roofs together.</p>
                   ) : null}

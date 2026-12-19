@@ -138,6 +138,12 @@ export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, 
       if (run) { runId = (await api.startInvestigation(run.task, undefined, sessionId)).id; onTask(runId) }
       setMsgs((m) => [...m, { role: "agent", text: r.reply, cards: r.cards, intent: r.intent, router: r.router, ms: r.ms, runId }])
       onActions(r)
+      // a place named in words ("watch Butibori", "mark my field near Hingna") or a way chosen in words ("draw", "my location")
+      // opens the place form straight away, already searching, instead of asking again
+      const intake = !silent ? r.cards?.find((x) => x.type === "intake") as Extract<typeof r.cards[number], { type: "intake" }> | undefined : undefined
+      if (intake && onIntake && (intake.place || intake.method)) {
+        onIntake({ method: intake.place ? "search" : (intake.method as Method), monitor: intake.monitor, place: intake.place ?? undefined })
+      }
     } catch (e: any) {
       setMsgs((m) => [...m, { role: "agent", text: `The engine did not answer (${e.message}). Check that the engine is running; the map and answers keep working from what is loaded.` }])
     } finally { setBusy(false) }

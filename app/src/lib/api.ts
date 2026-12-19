@@ -5,7 +5,7 @@ export type SceneSummary = {
   acquired: string; bbox: number[]; layers: string[]; shape: number[]; units: string
 }
 
-export type Classification = { class: string; reasons: string[]; features: Record<string, number | null> }
+export type Classification = { class: string; reasons: string[]; features: Record<string, number | null>; also_flagged?: string[]; not_scored?: boolean; underneath?: { class: string; reasons: string[]; note: string } }
 
 export type PixelResponse = {
   scene_id: string; granule_id: string; acquired: string; row: number; col: number

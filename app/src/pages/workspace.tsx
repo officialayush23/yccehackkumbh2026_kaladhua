@@ -241,6 +241,9 @@ export function Inspector({ px, series, brief, tab, setTab, onFly, onClose }: {
               <div className="flex flex-col gap-1 rounded-xl bg-(--soft) p-3 text-[13px]">
                 <span className="font-medium">{CLASS_TEXT[px.classification.class] ?? `Class: ${px.classification.class}`}</span>
                 <ul className="list-disc pl-5 text-[12px] text-ink-2">{px.classification.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+                {px.classification.underneath ? (
+                    <p className="text-[12.5px] text-ink-2">Underneath the {px.classification.class}{px.classification.also_flagged?.length ? ` (also flagged: ${px.classification.also_flagged.join(", ")})` : ""}, the curve reads as <b className="font-medium">{px.classification.underneath.class.replace("_", " ")}</b> ({px.classification.underneath.reasons.join("; ")}). Not scored: {px.classification.underneath.note.split("because ")[1]}.</p>
+                  ) : null}
               </div>
             ) : null}
             {now ? (

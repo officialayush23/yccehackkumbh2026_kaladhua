@@ -126,10 +126,9 @@ def _route_rules(msg: str) -> dict:
         out["intent"], out["term"] = "explain", term
     elif out["lon"] is not None:
         out["intent"] = "pixel"
-    elif re.search(r"\b(watch|monitor|track|keep an eye)\b|add (a |my )?(place|area|field|farm|lake|site|village)|my location|near me|draw", t):
+    elif re.search(r"\b(watch|monitor|track|keep an eye|mark)\b|add (a |my )?(place|area|field|farm|lake|site|village)|my location|near me|draw", t):
         out["intent"] = "watch"
-        p = re.search(r"\b(?:in|at|near|around|of)\s+([a-z][a-z .\-]{2,40})$", t.strip(" ?.!"))
-        out["goal"] = p[1].strip() if p and "location" not in p[1] else None
+        out["goal"] = _place_in(t)
     elif re.search(r"land ?cover|nature|forest|trees|built.?up|what is (in|here)|what.s in|how much (farm|crop|forest|water)", t):
         out["intent"] = "landcover"
     elif re.search(r"investigat|run .*analysis|end to end|full analysis", t):
@@ -277,6 +276,24 @@ def _methane_card() -> dict:
         s["consensus_hit_eval"] = min(c["evaluation_plumes_detected"])
         s["consensus_false_patches"] = f"{min(c['evaluation_false_components'])}-{max(c['evaluation_false_components'])}"
     return {"type": "methane", "available": True, "summary": s}
+
+
+_STOP = r"(?:\s+(?:and|for|to|with|from|every|this|please|on|so)\b|[,.?!]|$)"
+_NOT_PLACE = {"my", "my field", "my farm", "my area", "my location", "it", "this", "that", "here", "the map", "a box", "crop stress",
+              "crops", "algae", "methane", "the lake", "my lake", "a place", "a field", "the field"}
+
+
+def _place_in(t: str) -> str | None:
+    """The place a person names in 'watch Butibori for stress' or 'mark my field near Hingna'; None if they named none."""
+    t = t.strip()
+    for rx in (r"\b(?:in|at|near|around|of)\s+([a-z][a-z .\-]{2,40}?)" + _STOP,
+               r"\b(?:watch|monitor|track|mark|add)\s+([a-z][a-z .\-]{2,40}?)" + _STOP):
+        for m in re.finditer(rx, t):
+            p = m[1].strip(" -.")
+            p = re.sub(r"^(?:the|my|our)\s+(?=[a-z]{4,})(?!field|farm|area|lake|location)", "", p)
+            if p and p not in _NOT_PLACE and p not in ("me", "near me") and not p.startswith(("my ", "a ", "the map")) and "location" not in p and not re.search(r"\b(stress|crop|algae|methane|water level)\b", p):
+                return p
+    return None
 
 
 MONITOR_WORDS = {
