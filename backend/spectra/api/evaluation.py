@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import PlainTextResponse
 from fastapi.concurrency import run_in_threadpool
 
 from .. import evaluation
@@ -18,6 +19,13 @@ def latest():
     if not p.exists():
         raise HTTPException(404, "evaluation not run yet")
     return json.loads(p.read_text())
+
+
+@router.get("/summary.txt", response_class=PlainTextResponse)
+def summary_text():
+    """Every measured result as an organised plain-text report (the start script prints it)."""
+    from ..metrics_summary import summary
+    return summary()
 
 
 @router.get("/headline")

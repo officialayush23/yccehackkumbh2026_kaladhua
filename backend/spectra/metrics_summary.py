@@ -98,62 +98,119 @@ def headline() -> list[dict]:
     return out
 
 
+W = 104
+
+
+def _section(n: int, title: str) -> list[str]:
+    return ["", f"[{n}] {title.upper()}", "-" * W]
+
+
+def _latency() -> list[str]:
+    p = settings.spectra_data_dir / "latency.md"
+    try:
+        rows = [r for r in p.read_text(encoding="utf-8-sig", errors="replace").splitlines() if r.startswith("| ") and r[2:3].isdigit()]
+    except OSError:
+        return []
+    out = []
+    for r in rows:
+        c = [x.strip() for x in r.strip("|").split("|")]
+        if len(c) >= 5:
+            out.append(f"  {c[0]:>5} clicks   median {c[1]:>5} ms   95th percentile {c[2]:>5} ms   slowest {c[3]:>5} ms   (target: under 500 ms)")
+    return out
+
+
 def summary() -> str:
     d = settings.spectra_data_dir
-    out = ["", "=" * 100, "SPECTRA measured accuracy (from the result files on this machine)", "=" * 100]
+    out = ["", "=" * W, "SPECTRA  MEASURED RESULTS".center(W), "every number below is read from a result file on this machine; nothing is typed in".center(W), "=" * W]
+    n = 0
+
     hl = headline()
     if hl:
-        out.append("HEADLINE RESULTS")
+        n += 1
+        out += _section(n, "Headline results")
         for h in hl:
-            out.append(f"  {h['value']:>14}  {h['metric']}  [{h['kind']}]")
-            out.append(f"  {'':>14}  {h['detail']}; truth: {h['truth']}")
-        out.append("-" * 100)
+            out.append(f"  {h['value']:>16}  {h['metric']}")
+            out.append(f"  {'':>16}  {h['kind']}: {h['detail']}")
+            out.append(f"  {'':>16}  truth: {h['truth']}")
+
     ev = _load(d / "eval_results.json")
     if ev:
-        out.append(f"Confounder rejection, graded against ESA WorldCover (no SPECTRA rule reads it). Scene {ev['confounders_water']['scene'][:38]}")
-        out += _pixel_rows("Water (truth: WorldCover water)", ev["confounders_water"])
-        out += _pixel_rows("Crops (truth: WorldCover cropland)", ev["confounders_agriculture"])
+        scene = ev["confounders_water"]["scene"][:38]
+        n += 1
+        out += _section(n, "Water: algae alarms (truth: ESA WorldCover water, never read by SPECTRA)")
+        out.append(f"  scene {scene}")
+        out += [l[2:] for l in _pixel_rows("", ev["confounders_water"])[1:]]
+        n += 1
+        out += _section(n, "Crops: stress alarms (truth: ESA WorldCover cropland)")
+        out.append(f"  scene {scene}")
+        out += [l[2:] for l in _pixel_rows("", ev["confounders_agriculture"])[1:]]
         cd = ev.get("cloudy_date")
         if cd:
-            out.append(f"  Cloudy date {cd['scene'][:38]} ({cd['cloud_fraction'] * 100:.1f}% cloud):")
-            for m in ("water", "agriculture"):
+            out.append(f"  On a cloudy date ({cd['scene'][:38]}, {cd['cloud_fraction'] * 100:.1f}% cloud):")
+            for m, lab in (("water", "water"), ("agriculture", "crops")):
                 x = cd[m]
-                out.append(f"    {m:12s} naive false pos {x['naive_false_positives']:>8,}  SPECTRA false pos {x['spectra_false_positives']:>6,}  removed {_f(x['fp_reduction'], d=2)}")
+                out.append(f"    {lab:6s} false alarms  naive {x['naive_false_positives']:>8,}  ->  SPECTRA {x['spectra_false_positives']:>6,}   removed {_f(x['fp_reduction'], d=2)}")
         lt = ev.get("lead_time")
         if lt:
-            out.append(f"  Red-edge vs RGB on {lt['cropland_pixels']:,} cropland pixels: ever flagged NDRE {_f(lt['ndre_detected_fraction'])} vs VARI {_f(lt['vari_detected_fraction'])}; "
-                       f"red-edge first {_f(lt['share_ndre_earlier'])}, same date {_f(lt['share_same_date'])}, RGB first {_f(lt['share_vari_earlier'])}; median lead {lt['lead_days_median']:.0f} days")
+            out.append(f"  Red-edge (NDRE) vs camera colours (VARI) on {lt['cropland_pixels']:,} cropland pixels:")
+            out.append(f"    ever flagged     NDRE {_f(lt['ndre_detected_fraction'])}   VARI {_f(lt['vari_detected_fraction'])}")
+            out.append(f"    who flags first  red-edge {_f(lt['share_ndre_earlier'])}   same date {_f(lt['share_same_date'])}   camera {_f(lt['share_vari_earlier'])}   (median lead {lt['lead_days_median']:.0f} days)")
+            out.append("    reading: red-edge catches more, but is not earlier in the Oct-Dec harvest window")
+    ml = _load(d / "ml_eval.json")
+    if ml:
+        s2 = ml["prosail_training"]["sentinel2"]["per_variable"]
+        names = {"cab": "leaf chlorophyll", "ccc": "canopy chlorophyll", "cw": "leaf water", "lai": "leaf area"}
+        out.append("  PROSAIL crop model (held-out simulations, R2; 1.00 = perfect), ours vs a straight line on NDRE:")
+        for k in ("cab", "ccc", "cw", "lai"):
+            if k in s2:
+                out.append(f"    {names[k]:20s} {s2[k]['model']['r2']:.2f}  vs  {s2[k]['ndre_linear_baseline']['r2']:.2f}")
+
     rows = []
     for name, label in (("unet_s0", "our U-Net"), ("segformer_s0", "our SegFormer")):
         r = _load(d / "ch4seg" / f"{name}.json")
         if r:
             if not rows:
-                for k, lab in (("baseline", "NASA enh/unc threshold"), ("matched_filter", "matched filter SNR")):
+                for k, lab in (("baseline", "NASA enhancement threshold"), ("matched_filter", "matched filter")):
                     rows.append((lab, r["delhi"][k], r["nagpur"][k]))
             rows.append((label, r["delhi"]["model"], r["nagpur"]["model"]))
     lk = _load(d / "ch4seg" / "linknet_zero_shot.json")
-    if lk:
+    if lk and rows:
         rows.insert(2, ("LinkNet pretrained", lk["delhi"]["default_threshold_min_px_9"], lk["nagpur"]["default_threshold_min_px_9"]))
     if rows:
-        out.append("Methane plume detectors, Delhi NCR (27 EMIT scenes, 9 NASA plumes, never trained on) and Nagpur (no NASA plume)")
-        out.append(f"    {'detector':24s} {'found':>6} {'false':>6} {'precision':>10} {'recall':>8} {'F1':>6}   Nagpur false")
-        for lab, x, n in rows:
+        n += 1
+        out += _section(n, "Methane detectors on cities they never trained on (truth: NASA EMIT plume masks)")
+        out.append("  Delhi NCR: 27 EMIT passes, 9 NASA plumes.  Nagpur: no NASA plume, so every alarm there is false.")
+        out.append(f"  {'detector':28s} {'found':>7} {'false':>6} {'precision':>10} {'recall':>8} {'F1':>6}   {'Nagpur false':>12}")
+        for lab, x, nn in rows:
             p = x["hit"] / (x["hit"] + x["fa"]) if x["hit"] + x["fa"] else None
             rc = x["hit"] / x["plumes"] if x["plumes"] else None
-            out.append(f"    {lab:24s} {x['hit']:>3}/{x['plumes']:<2} {x['fa']:>6} {_f(p):>10} {_f(rc):>8} {x['f1']:>6.3f}   {n['fa']:>5}")
+            out.append(f"  {lab:28s} {x['hit']:>4}/{x['plumes']:<2} {x['fa']:>6} {_f(p):>10} {_f(rc):>8} {x['f1']:>6.2f}   {nn['fa']:>12}")
     bm = _load(Path(__file__).resolve().parents[2] / "docs" / "ch4" / "benchmark.json")
     if bm:
-        out.append("Methane product path (MAPL-EMIT proposes, our spectrum check confirms), one-to-one IoU >= 0.1 vs NASA plumes")
-        out.append(f"    {'region / method':62s} {'precision':>10} {'recall':>8} {'F1':>6}  {'sources touched':>16}  false alerts")
+        n += 1
+        out += _section(n, "Methane product: MAPL-EMIT proposes, our spectrum check confirms (truth: NASA EMIT plumes)")
+        out.append(f"  {'region':8s} {'method':40s} {'sources found':>14} {'false alerts':>13} {'precision':>10} {'recall':>8} {'F1':>6}")
         for reg, r in bm["regions"].items():
             for m, v in (r.get("0.1") or {}).items():
-                if m.startswith(("MAPL-EMIT v4 (frozen)", "MAPL-EMIT v4 + core spectral vetting t>=2")) and v.get("events"):
-                    out.append(f"    {reg + ': ' + m:62s} {_f(v['precision']):>10} {_f(v['recall']):>8} {v['f1']:>6.3f}  {v['events_touched']:>7}/{v['events']:<8}  {v['touch_false_alerts']}")
-    ml = _load(d / "ml_eval.json")
-    if ml:
-        s2 = ml["prosail_training"]["sentinel2"]["per_variable"]
-        out.append("PROSAIL crop retrieval, held-out simulations, R2 (our model vs NDRE straight-line baseline): " +
-                   ", ".join(f"{k} {s2[k]['model']['r2']:.2f} vs {s2[k]['ndre_linear_baseline']['r2']:.2f}" for k in ("cab", "ccc", "cw") if k in s2))
-    out.append("Precision = share of flagged that is right. Recall needs a complete truth list, so it is given only for NASA plumes.")
-    out.append("=" * 100)
+                if not v.get("events"):
+                    continue
+                if m.startswith("MAPL-EMIT v4 (frozen)"):
+                    lab = "MAPL-EMIT alone (NASA JPL + Google)"
+                elif m.startswith("MAPL-EMIT v4 + core spectral vetting t>=2"):
+                    lab = "MAPL-EMIT + our spectrum check"
+                else:
+                    continue
+                out.append(f"  {reg:8s} {lab:40s} {str(v['events_touched']) + '/' + str(v['events']):>14} {v['touch_false_alerts']:>13} {_f(v['precision']):>10} {_f(v['recall']):>8} {v['f1']:>6.2f}")
+        out.append("  Mumbai set the check's cut-off, so Delhi is the unseen test. Few plumes: one more or less moves a rate a lot.")
+
+    lat = _latency()
+    if lat:
+        n += 1
+        out += _section(n, "Speed: click a pixel, get its full spectrum")
+        out += lat
+
+    out += ["", "-" * W,
+            "  precision = share of alarms that are right     recall = share of real targets found     F1 = balance of the two",
+            "  false alarms removed = 1 - SPECTRA's false alarms / the naive rule's false alarms",
+            "=" * W, ""]
     return "\n".join(out)

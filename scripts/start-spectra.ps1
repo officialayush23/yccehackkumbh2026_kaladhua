@@ -1,4 +1,4 @@
-# Start the whole SPECTRA application on this laptop, in one command:
+﻿# Start the whole SPECTRA application on this laptop, in one command:
 #   powershell -ExecutionPolicy Bypass -File scripts\start-spectra.ps1
 #
 # What it does, in order (finished steps are skipped):
@@ -96,6 +96,17 @@ catch {
 }
 $h = Invoke-RestMethod "$api/health"; $sc = Invoke-RestMethod "$api/api/scenes"
 Ok "$($sc.Count) scenes served · engine memory $([math]::Round($h.peak_rss_mb)) MB"
+
+Step "Results (the same numbers as the app's Evaluation page)"
+try {
+  $rep = Invoke-RestMethod "$api/api/eval/summary.txt" -TimeoutSec 60
+  foreach ($line in ($rep -split "`n")) {
+    if ($line -match '^\[\d+\]') { Write-Host $line -ForegroundColor Cyan }
+    elseif ($line -match '^=+$|SPECTRA  MEASURED') { Write-Host $line -ForegroundColor Green }
+    elseif ($line -match '^\s{2,}\S.{0,16}\s{2}[A-Z]' -and $line -notmatch 'truth:|precision:|reduction:|recall:|F1:|specificity:') { Write-Host $line -ForegroundColor White }
+    else { Write-Host $line -ForegroundColor Gray }
+  }
+} catch { Warn "could not read the results from the engine: $($_.Exception.Message)" }
 
 Step "5/6 Live services"
 try {
