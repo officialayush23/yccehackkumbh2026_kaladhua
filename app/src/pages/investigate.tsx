@@ -16,7 +16,7 @@ const GRAPH = [
   { id: "parse_task", label: "Understand task", llm: true },
   { id: "validate_plan", label: "Validate plan (allowlist, India bbox, area)" },
   { id: "approval_gate", label: "Your approval" },
-  { id: "discover", label: "Find scenes" },
+  { id: "discover", label: "Find scenes (downloads them if none are on disk)" },
   { id: "quality_gate", label: "Scene quality gate" },
   { id: "run_agriculture", label: "Agriculture engine" },
   { id: "run_water", label: "Water engine" },

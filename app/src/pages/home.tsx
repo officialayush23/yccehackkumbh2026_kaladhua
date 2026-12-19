@@ -4,6 +4,63 @@ import { ArrowRightIcon } from "lucide-react"
 import { useAuth } from "@/lib/auth"
 import { SECTOR_LIST, persona, type SectorId } from "@/lib/sectors"
 import { listSessions, type SessionRow } from "@/lib/sessions"
+import { api, type Ch4Region, type CropsAnswer, type WaterAnswer } from "@/lib/api"
+import { useScenes } from "@/lib/scenes"
+
+/** Everything at once: the latest answer of every sector, live from the engine. */
+function DistrictGlance() {
+  const { scenes, scene } = useScenes()
+  const s2 = scene?.instrument === "Sentinel-2" ? scene : scenes.find((x) => x.instrument === "Sentinel-2")
+  const [crops, setCrops] = React.useState<CropsAnswer | null>()
+  const [water, setWater] = React.useState<WaterAnswer | null>()
+  const [ch4, setCh4] = React.useState<Ch4Region[] | null>()
+  React.useEffect(() => {
+    if (!s2) return
+    api.cropsAnswer(s2.scene_id).then(setCrops).catch(() => setCrops(null))
+    api.waterAnswer(s2.scene_id).then(setWater).catch(() => setWater(null))
+  }, [s2?.scene_id])
+  React.useEffect(() => { api.ch4Regions().then(setCh4).catch(() => setCh4(null)) }, [])
+  const lake = water?.lakes?.[0]
+  const top = crops?.visit_first?.[0]
+  const conf = ch4?.reduce((n, r) => n + (r.confirmed ?? 0), 0)
+  const box = "flex flex-col gap-2 rounded-(--radius-card) bg-card p-5"
+  const big = "text-[28px] leading-tight font-light"
+  const wait = <span className="text-[13px] text-ink-3">Reading the engine…</span>
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between">
+        <span className="text-[12px] font-medium text-ink-3 uppercase">Everything at once{crops?.date ? ` · latest pass ${crops.date}` : ""}</span>
+        <span className="text-[12px] text-ink-3">For district officers and anyone who needs the whole picture</span>
+      </div>
+      <div className="grid grid-cols-1 gap-(--space-grid) md:grid-cols-3">
+        <Link to="/sector/crops" className={box + " hover:shadow-md"}>
+          <span className="text-[13px] font-semibold">Crops</span>
+          {crops === undefined ? wait : crops ? (<>
+            <span className={big}>{crops.stressed_ha.toFixed(1)} ha</span>
+            <span className="text-[13px] text-ink-2">moderate or severe stress{crops.stressed_prev_ha != null ? `, was ${crops.stressed_prev_ha.toFixed(1)} ha on ${crops.prev_date}` : ""}</span>
+            {top ? <span className="text-[12.5px] text-ink-3">Visit first: sector {top.sector}, {top.stressed_ha.toFixed(1)} ha stressed</span> : null}
+          </>) : <span className="text-[13px] text-ink-3">No crop answer for this area yet</span>}
+        </Link>
+        <Link to="/sector/water" className={box + " hover:shadow-md"}>
+          <span className="text-[13px] font-semibold">Water</span>
+          {water === undefined ? wait : lake ? (<>
+            <span className={big}>{lake.name}</span>
+            <span className="text-[13px] text-ink-2">needs attention first: algae {lake.algae}, weed {lake.now.weed_pct?.toFixed(0) ?? "–"}% of the lake</span>
+            <span className="text-[12.5px] text-ink-3">{water?.lakes.length} lakes ranked on {water?.date}</span>
+          </>) : <span className="text-[13px] text-ink-3">No lake found in this area</span>}
+        </Link>
+        <Link to="/sector/methane" className={box + " hover:shadow-md"}>
+          <span className="text-[13px] font-semibold">Methane</span>
+          {ch4 === undefined ? wait : ch4 ? (<>
+            <span className={big}>{conf} confirmed</span>
+            <span className="text-[13px] text-ink-2">plumes across {ch4.length} regions, each checked against its own spectrum</span>
+            <span className="text-[12.5px] text-ink-3">{ch4.map((r) => `${r.region} ${r.confirmed}`).join(" · ")}</span>
+          </>) : <span className="text-[13px] text-ink-3">No methane records yet</span>}
+        </Link>
+      </div>
+    </div>
+  )
+}
 
 export function HomePage() {
   const { user, profiles } = useAuth()
@@ -17,6 +74,7 @@ export function HomePage() {
         <h1 className="text-[30px] font-light">Namaste{name ? `, ${name}` : ""}. What are you looking after?</h1>
         <p className="text-[15px] text-ink-2">Pick a sector. Inside it you choose your role, so SPECTRA answers the questions that role actually asks.</p>
       </div>
+      <DistrictGlance />
       <div className="grid grid-cols-1 gap-(--space-grid) md:grid-cols-3">
         {SECTOR_LIST.map((s) => {
           const prof = profiles[s.id as SectorId]

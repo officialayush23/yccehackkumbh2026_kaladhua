@@ -1,5 +1,6 @@
 import { Ch4Product } from "@/components/ch4-product"
 import * as React from "react"
+import { FalseAlarmProof } from "@/components/false-alarms"
 import { RefreshCwIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -240,6 +241,16 @@ export function EvaluationPage() {
           </CardContent>
         </Card>
       ) : null}
+      <div className="grid grid-cols-1 gap-(--space-grid) xl:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle className="text-[17px]">Crops: how false alarms are removed</CardTitle><CardDescription>Each step, the alarms it keeps, and what the removed ones really were.</CardDescription></CardHeader>
+          <CardContent><FalseAlarmProof mission="agriculture" /></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-[17px]">Water: how false alarms are removed</CardTitle><CardDescription>The algae index on the whole photo vs on confirmed open water only.</CardDescription></CardHeader>
+          <CardContent><FalseAlarmProof mission="water" /></CardContent>
+        </Card>
+      </div>
       <Card>
         <CardHeader>
           <CardTitle className="text-[17px]">Evaluation on ingested scenes</CardTitle>

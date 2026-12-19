@@ -53,6 +53,38 @@ def discover_scenes(bbox, date_start, date_end, remote: bool = False) -> dict:
     return {"local": [{k: s[k] for k in keep} for s in local], "remote": remote_hits}
 
 
+def download_area(bbox, date_start, date_end, name: str = "Investigation area", passes: int = 6, wait_s: int = 1800) -> dict:
+    """Download Sentinel-2 passes for an area that has none on disk, register it as a watched area, and wait.
+
+    The area is clamped to the size the area tool allows (about 1 to 27 km a side), around the plan's centre.
+    """
+    import time as _t
+
+    from ..api import areas as areas_api
+    from ..api import data as ingest_api
+
+    x0, y0, x1, y1 = bbox
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    hx = min(max((x1 - x0) / 2, 0.01), areas_api.MAX_SIDE_DEG / 2)
+    hy = min(max((y1 - y0) / 2, 0.01), areas_api.MAX_SIDE_DEG / 2)
+    b = [round(cx - hx, 4), round(cy - hy, 4), round(cx + hx, 4), round(cy + hy, 4)]
+    req = ingest_api.IngestIn(source="sentinel2", bbox=b, start=str(date_start)[:10], end=str(date_end)[:10], n=passes, max_cloud=30)
+    job = ingest_api.start(req)
+    with areas_api._lock:
+        reg = [r for r in areas_api._registry() if r["id"] != areas_api._key(b)]
+        reg.append({"id": areas_api._key(b), "name": name[:80], "bbox": b, "job": job["id"], "created": _t.time()})
+        areas_api._save_registry(reg)
+    t0 = _t.time()
+    while _t.time() - t0 < wait_s:
+        st = ingest_api._jobs.get(job["id"], {})
+        if st.get("status") in ("completed", "failed"):
+            break
+        _t.sleep(5)
+    st = ingest_api._jobs.get(job["id"], {})
+    return {"bbox": b, "job": job["id"], "status": "done" if st.get("status") == "completed" else (st.get("status") or "timeout"),
+            "message": st.get("message"), "passes": len(st.get("scenes") or []), "minutes": round((_t.time() - t0) / 60, 1)}
+
+
 def _iter_blocks(scene_id: str, stride: int = 2):
     sc = cache.get(scene_id)
     rows = sc.cube.shape[0]

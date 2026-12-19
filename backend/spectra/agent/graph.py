@@ -74,7 +74,16 @@ def discover(state: AgentState):
     t0 = time.perf_counter()
     p = state["plan"]
     r = tools.discover_scenes(p["bbox"], p["date_start"], p["date_end"], remote=False)
-    return {"scenes": r["local"], "log": [_step("discover", "completed", {"local": len(r["local"])}, t0)]}
+    log = []
+    needs_s2 = any(m in ("agriculture", "water") for m in p.get("missions", []))
+    has_s2 = any((s.get("product") or "").startswith("L2A") or "MSIL2A" in s.get("scene_id", "") for s in r["local"])
+    if needs_s2 and not has_s2:
+        # nothing on disk for this area and these dates: download it (the plan was approved before this step)
+        dl = tools.download_area(p["bbox"], p["date_start"], p["date_end"], name=p.get("district") or "Investigation area")
+        log.append(_step("download", "completed" if dl["status"] == "done" else "failed", dl, t0))
+        r = tools.discover_scenes(p["bbox"], p["date_start"], p["date_end"], remote=False)
+    log.append(_step("discover", "completed", {"local": len(r["local"])}, t0))
+    return {"scenes": r["local"], "log": log}
 
 
 def quality_gate(state: AgentState):

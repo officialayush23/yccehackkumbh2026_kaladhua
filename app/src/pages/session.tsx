@@ -9,6 +9,7 @@ import { AreaPicker, MONITOR, type Method } from "@/components/area-picker"
 import { LayerPanel } from "@/components/layer-panel"
 import { MethanePlumes, plumeImages, type PlumeScene } from "@/components/methane-plumes"
 import { Ch4Product } from "@/components/ch4-product"
+import { FalseAlarmProof } from "@/components/false-alarms"
 import { MapView } from "@/components/map-view"
 import { Button } from "@/components/ui/button"
 import { api, type Area, type Brief, type ChatAction, type ChatResponse, type CropsAnswer, type CropsField, type Investigation, type Lake, type MethaneAnswer, type PixelResponse, type SeriesResponse, type WaterAnswer } from "@/lib/api"
@@ -101,6 +102,12 @@ function Trust({ sector }: { sector: SectorId }) {
           cuts that to <b>{w.spectra_false_positives}</b> ({pct(w.fp_reduction)} fewer). The index is relative: toxins and species still need a water sample.
         </p>
       ) : null}
+      {sector === "crops" || sector === "water" ? (
+        <details className="group rounded-2xl border border-(--line) p-3" open>
+          <summary className="cursor-pointer text-[13px] font-medium">How the false alarms are removed, step by step</summary>
+          <div className="pt-3"><FalseAlarmProof mission={sector === "crops" ? "agriculture" : "water"} /></div>
+        </details>
+      ) : null}
       <Link to="/evaluation" className="flex items-center gap-1 text-[13px] text-blue-2">See the full evaluation and baselines <ArrowRightIcon className="size-3.5" /></Link>
     </Card>
   )
@@ -167,7 +174,7 @@ function CropsAnswers({ a, p, onFly }: { a: CropsAnswer; p: Persona; onFly: (lon
   const head = (
     <Card kicker={`Cropland · ${fmtDate(a.date)}`} title={`${ha(a.stressed_ha)} of crops show moderate or severe stress${a.prev_date ? `, ${dir} from ${ha(a.stressed_prev_ha)} on ${fmtDate(a.prev_date)}` : ""}.`}>
       <SevBar c={a.counts} />
-      <p className="text-[12.5px] text-ink-3">{ha(a.counts.assessed_ha)} of growing crops were scored. Each field is compared with its own history, so a naturally pale crop is not called stressed.</p>
+      <p className="text-[12.5px] text-ink-3">{ha(a.counts.assessed_ha)} of growing crops were scored. Each field is compared with the other crop fields on the same date, and only pixels that green up and get harvested like a crop are scored.</p>
     </Card>
   )
   const visit = (

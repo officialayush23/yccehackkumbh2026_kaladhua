@@ -33,7 +33,7 @@ LEGENDS = {
                          (0.20, 0.40, "#FDD835", "sparse", "young or thin vegetation"),
                          (0.40, 0.60, "#9CCC65", "moderate", "growing crop or grass"),
                          (0.60, 1, "#2E7D32", "dense", "dense crop or trees")]},
-    "severity": {"title": "Crop stress (vs each field's own history)", "unit": "class", "mask": "crop",
+    "severity": {"title": "Crop stress (vs other crop fields, same date)", "unit": "class", "mask": "crop",
                  "classes": [(1, 1, "#2E7D32", "healthy", "normal for this field"), (2, 2, "#FDD835", "watch", "slightly below usual"),
                              (3, 3, "#F57C00", "moderate", "clearly below usual: visit this week"), (4, 4, "#C62828", "severe", "far below usual: visit first")]},
     "quality": {"title": "Clouds and data quality (ESA scene classification)", "unit": "class", "mask": "all",

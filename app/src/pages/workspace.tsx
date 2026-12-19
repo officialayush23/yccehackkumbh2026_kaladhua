@@ -41,7 +41,7 @@ const SUGGEST = [
 
 const GRAPH = ["parse_task", "validate_plan", "approval_gate", "discover", "quality_gate", "run_agriculture", "run_water", "run_methane", "confounders", "temporal", "evidence", "write_report"]
 const GRAPH_LABEL: Record<string, string> = {
-  parse_task: "Understand the task (LLM)", validate_plan: "Validate plan", approval_gate: "Your approval", discover: "Find scenes",
+  parse_task: "Understand the task (LLM)", validate_plan: "Validate plan", approval_gate: "Your approval", discover: "Find scenes (downloads if none on disk)", download: "Download satellite passes",
   quality_gate: "Scene quality gate", run_agriculture: "Crop engine", run_water: "Water engine", run_methane: "Methane engine",
   confounders: "Confounder checks", temporal: "Multi-date comparison", evidence: "Evidence pack", write_report: "Write brief (LLM)",
 }

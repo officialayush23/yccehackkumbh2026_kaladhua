@@ -42,7 +42,7 @@ export const SECTORS: Record<SectorId, Sector> = {
     id: "crops", label: "Crops", tagline: "Crop health, stress and growth stage, every 5 days", icon: SproutIcon,
     color: "var(--m-agri)", bg: "var(--m-agri-bg)", mission: "agriculture", sensor: "ESA Sentinel-2, 20 m, every 5 days",
     layers: [
-      { id: "severity", label: "Crop stress", meaning: "Green healthy, yellow watch, orange moderate, red severe; compared with each field's own history" },
+      { id: "severity", label: "Crop stress", meaning: "Green healthy, yellow watch, orange moderate, red severe; compared with other crop fields on the same date; only fields that behave like a crop over the season are scored" },
       { id: "ndre", label: "Chlorophyll (NDRE)", meaning: "Red-edge index: falls when leaves lose chlorophyll, before they look yellow" },
       { id: "ndmi", label: "Moisture (NDMI)", meaning: "Water in leaves and soil: falls when the crop is thirsty" },
       { id: "ndvi", label: "Greenness (NDVI)", meaning: "How much living plant there is" },
