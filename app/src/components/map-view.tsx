@@ -94,13 +94,26 @@ export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, classN
       const b = [Math.min(startPt.lng, e.lngLat.lng), Math.min(startPt.lat, e.lngLat.lat), Math.max(startPt.lng, e.lngLat.lng), Math.max(startPt.lat, e.lngLat.lat)]
       ;(m.getSource("draw") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "Feature", properties: {}, geometry: box(b) })
     })
-    m.on("mouseup", (e) => {
+    let lastPt: maplibregl.LngLat | undefined
+    m.on("mousemove", (e) => { if (startPt) lastPt = e.lngLat })
+    const finish = (end?: maplibregl.LngLat) => {
       if (!startPt) return
-      const b: [number, number, number, number] = [Math.min(startPt.lng, e.lngLat.lng), Math.min(startPt.lat, e.lngLat.lat), Math.max(startPt.lng, e.lngLat.lng), Math.max(startPt.lat, e.lngLat.lat)]
-      startPt = undefined
+      const e = end ?? lastPt ?? startPt
+      let b: [number, number, number, number] = [Math.min(startPt.lng, e.lng), Math.min(startPt.lat, e.lat), Math.max(startPt.lng, e.lng), Math.max(startPt.lat, e.lat)]
+      startPt = undefined; lastPt = undefined
       m.dragPan.enable()
-      if (b[2] - b[0] > 0.002 && b[3] - b[1] > 0.002) drawn.current?.(b)
-    })
+      // a box drawn zoomed far in, or a single click, still counts: grow it to at least 2 km around its centre
+      const MIN = 0.02
+      if (b[2] - b[0] < MIN || b[3] - b[1] < MIN) {
+        const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2
+        const hx = Math.max(b[2] - b[0], MIN) / 2, hy = Math.max(b[3] - b[1], MIN) / 2
+        b = [+(cx - hx).toFixed(4), +(cy - hy).toFixed(4), +(cx + hx).toFixed(4), +(cy + hy).toFixed(4)]
+      }
+      drawn.current?.(b)
+    }
+    m.on("mouseup", (e) => finish(e.lngLat))
+    // released outside the map (over a panel): still finish the box
+    window.addEventListener("mouseup", () => { if (startPt) finish() })
 
     m.once("load", () => {
       ready.current = true
