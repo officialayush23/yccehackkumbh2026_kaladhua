@@ -45,7 +45,7 @@ function DistrictGlance() {
           <span className="text-[13px] font-semibold">Water</span>
           {water === undefined ? wait : lake ? (<>
             <span className={big}>{lake.name}</span>
-            <span className="text-[13px] text-ink-2">needs attention first: algae {lake.algae}, weed {lake.now.weed_pct?.toFixed(0) ?? "–"}% of the lake</span>
+            <span className="text-[13px] text-ink-2">needs attention first: {(lake.now.algae_classes_pct?.["bloom-risk"] ?? 0).toFixed(0)}% of its water at algae bloom risk{(lake.now.weed_pct ?? 0) >= 1 ? `, weed on ${lake.now.weed_pct?.toFixed(0)}% of the lake` : ", no weed mats on open water"}</span>
             <span className="text-[12.5px] text-ink-3">{water?.lakes.length} lakes ranked on {water?.date}</span>
           </>) : <span className="text-[13px] text-ink-3">No lake found in this area</span>}
         </Link>
