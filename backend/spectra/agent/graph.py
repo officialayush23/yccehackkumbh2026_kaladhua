@@ -209,7 +209,7 @@ def postgres_checkpointer():
     # Supabase's pooler drops idle connections: a pool that checks each connection before use
     # replaces the single long-lived one that failed with "the connection is closed"
     pool = ConnectionPool(settings.supabase_db_url, min_size=1, max_size=4, open=True, check=ConnectionPool.check_connection,
-                          kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row})
+                          kwargs={"autocommit": True, "prepare_threshold": None if settings.supabase_transaction_mode else 0, "row_factory": dict_row})
     saver = PostgresSaver(pool)
     saver.setup()
     return saver

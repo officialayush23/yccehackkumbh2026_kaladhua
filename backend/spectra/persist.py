@@ -18,7 +18,8 @@ log = logging.getLogger("spectra.persist")
 def _conn():
     import psycopg
 
-    with psycopg.connect(settings.supabase_db_url, connect_timeout=5, autocommit=True) as c:
+    kw = {"prepare_threshold": None} if settings.supabase_transaction_mode else {}
+    with psycopg.connect(settings.supabase_db_url, connect_timeout=5, autocommit=True, **kw) as c:
         yield c
 
 

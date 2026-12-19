@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: http://127.0.0.1:8765 https://*.openstreetmap.org; connect-src 'self' http://127.0.0.1:8765 https://*.openstreetmap.org https://hdznhfhhqrtogwtcymrb.supabase.co wss://hdznhfhhqrtogwtcymrb.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src blob:; frame-src http://127.0.0.1:8765; script-src 'self' 'unsafe-eval'"
+      "csp": "default-src 'self'; img-src 'self' data: blob: http://127.0.0.1:8765 https://*.openstreetmap.org https://api.mapbox.com; connect-src 'self' http://127.0.0.1:8765 https://*.openstreetmap.org https://api.mapbox.com https://events.mapbox.com https://hdznhfhhqrtogwtcymrb.supabase.co wss://hdznhfhhqrtogwtcymrb.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src blob:; frame-src http://127.0.0.1:8765; script-src 'self' 'unsafe-eval'"
     }
   },
   "bundle": {

@@ -42,9 +42,29 @@ class Settings(BaseSettings):
     max_cached_scenes: int = 3
     ingest_row_block: int = 64
 
+    # True when only the transaction pooler (:6543) answers: no prepared statements then
+    supabase_transaction_mode: bool = False
+
     def model_post_init(self, _ctx) -> None:
         if self.supabase_db_url and "pooler.supabase.com:6543" in self.supabase_db_url:
             self.supabase_db_url = self.supabase_db_url.replace(":6543/", ":5432/")
+        # Some networks (venue Wi-Fi) block port 5432. Probe once; if only 6543 answers, use transaction mode.
+        if self.supabase_db_url and "pooler.supabase.com:5432" in self.supabase_db_url:
+            import re
+            import socket
+
+            host = re.search(r"@([^:/]+):5432", self.supabase_db_url)
+
+            def _open(port: int) -> bool:
+                try:
+                    socket.create_connection((host[1], port), timeout=3).close()
+                    return True
+                except OSError:
+                    return False
+
+            if host and not _open(5432) and _open(6543):
+                self.supabase_db_url = self.supabase_db_url.replace(":5432/", ":6543/")
+                self.supabase_transaction_mode = True
 
     @property
     def scenes_dir(self) -> Path:

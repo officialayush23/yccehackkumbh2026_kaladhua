@@ -38,15 +38,20 @@ export type Place = { name: string; detail: string; lon: number; lat: number; bb
 export async function searchPlaces(q: string): Promise<Place[]> {
   const [x0, y0, x1, y1] = DISTRICT_BBOX
   if (MAPBOX_TOKEN) {
-    const u = new URL("https://api.mapbox.com/search/geocode/v6/forward")
-    u.search = new URLSearchParams({ q, access_token: MAPBOX_TOKEN, country: "in", proximity: "79.09,21.15", bbox: `${x0},${y0},${x1},${y1}`, limit: "6", language: "en" }).toString()
-    const r = await fetch(u)
-    if (!r.ok) throw new Error(`place search failed (${r.status})`)
-    const j = await r.json()
-    return (j.features ?? []).map((f: any) => ({
-      name: f.properties?.name ?? q, detail: f.properties?.place_formatted ?? "", lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
-      bbox: f.properties?.bbox,
-    }))
+    // Mapbox first; if it fails or finds nothing, fall through to OpenStreetMap so a search never dead-ends
+    try {
+      const u = new URL("https://api.mapbox.com/search/geocode/v6/forward")
+      u.search = new URLSearchParams({ q, access_token: MAPBOX_TOKEN, country: "in", proximity: "79.09,21.15", bbox: `${x0},${y0},${x1},${y1}`, limit: "6", language: "en" }).toString()
+      const r = await fetch(u)
+      if (r.ok) {
+        const j = await r.json()
+        const out = (j.features ?? []).map((f: any) => ({
+          name: f.properties?.name ?? q, detail: f.properties?.place_formatted ?? "", lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
+          bbox: f.properties?.bbox,
+        }))
+        if (out.length) return out
+      }
+    } catch { /* blocked or offline: use OpenStreetMap below */ }
   }
   const u = new URL("https://nominatim.openstreetmap.org/search")
   u.search = new URLSearchParams({ q, format: "jsonv2", viewbox: `${x0},${y1},${x1},${y0}`, bounded: "1", limit: "6", countrycodes: "in" }).toString()
