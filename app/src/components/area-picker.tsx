@@ -34,7 +34,11 @@ type Props = {
   sector: SectorId
   sessionId: string
   /** pre-filled from an agent form */
-  initial?: { method?: Method; monitor?: string[]; place?: string }
+  initial?: { method?: Method; monitor?: string[]; place?: string   /** farmer: start with a 1 km box around the place */
+  small?: boolean
+  /** filled with a function that confirms the yellow box, for the analyst */
+  confirmRef?: React.MutableRefObject<(() => boolean) | null>
+}
   proposal?: number[]
   setProposal: (b?: number[]) => void
   drawing: boolean
@@ -46,13 +50,14 @@ type Props = {
 }
 
 /** Tell SPECTRA where to look: search a place, use my location, draw a box or click the map; then what to watch there. */
-export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, drawing, setDrawing, onAdded, onClose, existing }: Props) {
+export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, drawing, setDrawing, onAdded, onClose, existing, small, confirmRef }: Props) {
   const [q, setQ] = React.useState(initial?.place ?? "")
   const [results, setResults] = React.useState<Place[]>()
   const [busy, setBusy] = React.useState<string>()
   const [name, setName] = React.useState("")
   const [monitor, setMonitor] = React.useState<string[]>(initial?.monitor?.length ? initial.monitor : MONITOR[sector].slice(0, 2).map((m) => m.id))
-  const [size, setSize] = React.useState(6)
+  // a farmer watches one farm: 1 km around it; officers and lakes cells start with 6 km
+  const [size, setSize] = React.useState(small ? 1 : 6)
   const [dates, setDates] = React.useState(6)
 
   React.useEffect(() => {
@@ -81,9 +86,12 @@ export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, 
   }
 
   function choose(p: Place) {
-    const b = p.bbox && p.bbox[2] - p.bbox[0] > 0.01 && p.bbox[2] - p.bbox[0] < 0.25 && p.bbox[3] - p.bbox[1] < 0.25 ? p.bbox : squareAround(p.lon, p.lat, size)
+    const b = !small && p.bbox && p.bbox[2] - p.bbox[0] > 0.01 && p.bbox[2] - p.bbox[0] < 0.25 && p.bbox[3] - p.bbox[1] < 0.25 ? p.bbox : squareAround(p.lon, p.lat, size)
     setProposal(b.map((v) => +v.toFixed(4))); setName(p.name); setResults(undefined)
   }
+
+  // the analyst can confirm the yellow box ("ok", "yes", the chat's Watch button)
+  if (confirmRef) confirmRef.current = () => { if (!proposal || busy === "add") return false; confirm(); return true }
 
   async function confirm() {
     if (!proposal) return
@@ -169,7 +177,7 @@ export function AreaPicker({ sector, sessionId, initial, proposal, setProposal, 
           <span className="text-[12px] text-ink-2">Box {km?.[0]} × {km?.[1]} km (yellow on the map). SPECTRA downloads the {dates} clearest Sentinel-2 passes of the last 90 days for it in the background, about 1 to 2 minutes per pass.</span>
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
             {sector === "methane" ? null : <label className="flex items-center gap-1.5">Passes <select value={dates} onChange={(e) => setDates(+e.target.value)} className="rounded-full bg-card px-2 py-1">{[4, 6, 8, 10].map((n) => <option key={n}>{n}</option>)}</select></label>}
-            {!drawing ? <label className="flex items-center gap-1.5">Box size <select value={size} onChange={(e) => { const s = +e.target.value; setSize(s); const cx = (proposal[0] + proposal[2]) / 2, cy = (proposal[1] + proposal[3]) / 2; setProposal(squareAround(cx, cy, s)) }} className="rounded-full bg-card px-2 py-1">{[2, 4, 6, 10, 15, 20].map((n) => <option key={n} value={n}>{n} km</option>)}</select></label> : null}
+            {!drawing ? <label className="flex items-center gap-1.5">Box size <select value={size} onChange={(e) => { const s = +e.target.value; setSize(s); const cx = (proposal[0] + proposal[2]) / 2, cy = (proposal[1] + proposal[3]) / 2; setProposal(squareAround(cx, cy, s)) }} className="rounded-full bg-card px-2 py-1">{[1, 2, 4, 6, 10, 15, 20].map((n) => <option key={n} value={n}>{n} km</option>)}</select></label> : null}
           </div>
           <div className="flex gap-2">
             <Button onClick={confirm} disabled={busy === "add" || !monitor.length}>{busy === "add" ? <LoaderIcon className="animate-spin" /> : null}Watch this place</Button>

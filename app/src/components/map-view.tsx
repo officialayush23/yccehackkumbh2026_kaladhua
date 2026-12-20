@@ -102,8 +102,8 @@ export function MapView({ scene, layer, onPick, marker, syncWith, mapRef, classN
       let b: [number, number, number, number] = [Math.min(startPt.lng, e.lng), Math.min(startPt.lat, e.lat), Math.max(startPt.lng, e.lng), Math.max(startPt.lat, e.lat)]
       startPt = undefined; lastPt = undefined
       m.dragPan.enable()
-      // a box drawn zoomed far in, or a single click, still counts: grow it to at least 2 km around its centre
-      const MIN = 0.02
+      // a box drawn zoomed far in, or a single click, still counts: grow it to at least about 1 km around its centre
+      const MIN = 0.01
       if (b[2] - b[0] < MIN || b[3] - b[1] < MIN) {
         const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2
         const hx = Math.max(b[2] - b[0], MIN) / 2, hy = Math.max(b[3] - b[1], MIN) / 2

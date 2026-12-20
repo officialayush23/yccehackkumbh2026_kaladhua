@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { api, ch4RecordScene, type Brief, type Ch4Record } from "@/lib/api"
+import { api, ch4RecordScene, type Brief, type Ch4Record, type MonitorAlert, type MonitorStatus } from "@/lib/api"
 import { adminPath } from "@/lib/nav"
 import { sceneLabel, useScenes } from "@/lib/scenes"
 
@@ -93,9 +93,71 @@ function MethaneAlerts() {
   )
 }
 
+/** Continuous monitoring: new passes fetched in the background, alerts raised, emailed when set up. */
+function MonitorPanel() {
+  const [st, setSt] = React.useState<MonitorStatus>()
+  const [al, setAl] = React.useState<MonitorAlert[]>([])
+  const [note, setNote] = React.useState<string>()
+  const load = React.useCallback(() => {
+    api.monitor().then(setSt).catch(() => setSt(undefined))
+    api.monitorAlerts().then(setAl).catch(() => setAl([]))
+  }, [])
+  React.useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [load])
+  const when = (t: number | null) => (t ? new Date(t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "not yet")
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-[17px]">Continuous monitoring</CardTitle>
+        <CardDescription>
+          Every {st?.interval_h ?? 6} hours SPECTRA looks for new Sentinel-2 passes over every watched area, downloads them in the background, compares each with the
+          previous pass and raises an alert. Last check {when(st?.last_run ?? null)}{st?.next_run ? `, next ${when(st.next_run)}` : ""}.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="rounded-full bg-ink px-4 py-1.5 text-[13px] text-white disabled:opacity-50" disabled={st?.running}
+            onClick={() => api.monitorRun().then(() => { setNote("Checking every area now; downloads run in the background."); setTimeout(load, 3000) })}>
+            {st?.running ? "Checking…" : "Check now"}
+          </button>
+          {st?.email.configured ? (
+            <>
+              <Badge variant="outline">Email alerts to {st.email.to}</Badge>
+              <button className="rounded-full border px-3 py-1 text-[12.5px]" onClick={() => api.monitorTestEmail().then((r) => setNote(`Test email: ${r.result}`))}>Send a test email</button>
+            </>
+          ) : (
+            <span className="text-[12.5px] text-ink-3">Email is off: set SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM_EMAIL in backend\.env (ALERT_EMAIL_TO is optional) and restart the engine. Alerts are still kept here.</span>
+          )}
+          {note ? <span className="text-[12.5px] text-ink-2">{note}</span> : null}
+        </div>
+        {st?.areas?.length ? (
+          <Table>
+            <TableHeader><TableRow><TableHead>Watched area</TableHead><TableHead>Newest pass on disk</TableHead><TableHead>Last check</TableHead></TableRow></TableHeader>
+            <TableBody>{st.areas.map((a) => (
+              <TableRow key={a.area}><TableCell>{a.area}</TableCell><TableCell>{a.latest ?? "–"}</TableCell><TableCell className="text-ink-2">{a.status}{a.message ? ` · ${a.message}` : ""}</TableCell></TableRow>
+            ))}</TableBody>
+          </Table>
+        ) : <span className="text-[12.5px] text-ink-3">The first check runs about 2 minutes after the engine starts.</span>}
+        {al.length ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold">Alerts</span>
+            {al.slice(0, 20).map((a) => (
+              <div key={a.id} className="flex flex-col gap-0.5 rounded-xl bg-(--soft) px-3 py-2">
+                <span className="text-[13px] font-medium">{a.title}</span>
+                <span className="text-[12.5px] text-ink-2">{a.detail}</span>
+                <span className="text-[11.5px] text-ink-3">{a.area} · pass {a.date}{a.prev_date ? ` vs ${a.prev_date}` : ""}{a.email ? ` · email: ${a.email}` : ""}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function AlertsPage() {
   return (
     <>
+      <MonitorPanel />
       <MethaneAlerts />
       <CropAlerts />
     </>

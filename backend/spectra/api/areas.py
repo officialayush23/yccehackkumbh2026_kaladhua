@@ -100,8 +100,8 @@ def add_area(a: AreaIn):
         raise HTTPException(422, "bbox must be [west, south, east, north]")
     if x1 - x0 > MAX_SIDE_DEG or y1 - y0 > MAX_SIDE_DEG:
         raise HTTPException(422, f"area too large: keep each side under {MAX_SIDE_DEG} degrees (about 27 km)")
-    if x1 - x0 < 0.01 or y1 - y0 < 0.01:
-        raise HTTPException(422, "area too small: make each side at least 0.01 degrees (about 1 km)")
+    if x1 - x0 < 0.005 or y1 - y0 < 0.005:
+        raise HTTPException(422, "area too small: make each side at least 0.005 degrees (about 500 m)")
     bbox = [round(v, 4) for v in a.bbox]
     end = date.today()
     start = end - timedelta(days=a.days)
@@ -218,3 +218,34 @@ def _safe(z, x, y):
         _fetch_tile(z, x, y)
     except Exception:
         pass
+
+
+# ---------------------------------------------------------------- continuous monitoring
+
+@router.get("/monitor")
+def monitor_status():
+    """What the background monitor is doing: per-area latest pass, pending downloads, email set up or not."""
+    from .. import monitor
+    return monitor.status()
+
+
+@router.post("/monitor/run")
+def monitor_run():
+    """Run one monitoring round now, on a background thread (returns at once)."""
+    from .. import monitor
+    threading.Thread(target=monitor.run_once, daemon=True, name="monitor-now").start()
+    return {"started": True}
+
+
+@router.get("/monitor/alerts")
+def monitor_alerts():
+    from .. import monitor
+    return monitor.alerts()
+
+
+@router.post("/monitor/test-email")
+def monitor_test_email():
+    """Send one test alert to the configured address."""
+    from .. import monitor
+    a = {"title": "Test alert", "detail": "If you can read this, SPECTRA's email alerts work.", "area": "test", "date": date.today().isoformat()}
+    return {"result": monitor._email(a)}

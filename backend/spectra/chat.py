@@ -25,7 +25,7 @@ from .science import temporal
 from .store import cache
 
 INTENTS = ["greet", "set_context", "overview", "brief", "clouds", "severity", "pixel", "trend",
-           "explain", "methane", "water", "evaluation", "investigate", "scenes", "watch", "landcover", "out_of_scope"]
+           "explain", "methane", "water", "evaluation", "investigate", "scenes", "watch", "landcover", "advise", "out_of_scope"]
 
 ROUTER_SCHEMA = {
     "type": "object",
@@ -49,12 +49,22 @@ pixel (a specific lon/lat point), trend (change over time / compare dates), expl
 methane (methane plumes/leaks), water (lakes/algae/bloom/turbidity), evaluation (accuracy/validation/how good),
 investigate (a multi-step analysis the user wants run end to end), scenes (which dates/data are available),
 landcover (what is in an area: land cover, nature, trees, built-up, how much farmland, forest or water; general "what is here"),
+advise (what a finding MEANS on the ground or what to DO about it: "what does this mean for my crop", "are animals / cattle / fish /
+birds / people in danger", "is the lake safe", "what should I do", "what precautions", "how will this affect yield"; these ARE in scope:
+answer from the findings plus general guidance),
 out_of_scope (anything SPECTRA cannot answer from these satellite data: weather forecasts, prices, soil tests, naming a disease or species,
 legal advice, general knowledge, coding, or anything unrelated; put a short reason in "goal"),
 watch (the user wants to monitor/track/add a place, field, lake, village, taluka or site, use their location, or draw an area;
 put the place name, if any, in "goal").
 Messages may be in English, Hindi, Marathi or Hinglish. date must be YYYY-MM-DD or null. lon is east-west (India 68-98),
 lat is north-south (India 6-37). Never invent numbers."""
+
+ADVISE_SYSTEM = """You are SPECTRA's analyst advising the person in WHO IS ASKING about what the satellite found.
+Answer their QUESTION in plain words, 4-7 sentences, no headings or lists: what the finding means on the ground; who or what is
+at risk (their crop, animals, fish, people), answering exactly what they asked; what to do now, most useful first; and whom to contact.
+Take every number from SITUATION only. Take general advice from GUIDANCE only, and keep its caution: a satellite cannot name a
+disease, a pest or an algae species, or say water is safe; say so when it matters. Use the RECENT CONVERSATION to resolve "this crop",
+"this lake", "it". Say "satellite-indicated", never "confirmed". Reply in the language of the QUESTION."""
 
 PHRASE_SYSTEM = """You are SPECTRA's analyst. Explain the FACTS to the person described in WHO IS ASKING, in 2-4 short sentences
 and in their terms (a farmer cares about their field, an officer about hectares and where to go, a lakes cell about which lake
@@ -122,7 +132,11 @@ def _route_rules(msg: str) -> dict:
                       "water" if re.search(r"water|lake|algae|bloom|turbid|river", t) else
                       "agriculture" if re.search(r"crop|farm|field|stress|agri|ndre|yield", t) else None)
     term = explain.find(t)
-    if re.search(r"\b(what is|what's|what does|explain|meaning|mean|define|why)\b", t) and term:
+    if re.search(r"\b(animal|animals|livestock|cattle|cow|cows|buffalo|goat|goats|sheep|fish|birds?|dogs?|pets?|people|children|human|"
+                 r"danger|dangerous|safe|unsafe|harm|health|precaution|what should (i|we|one|they) do|what to do|what can (i|we) do|"
+                 r"affect|impact|yield|mean for|means for|consequence|risk to|should i)\b", t):
+        out["intent"] = "advise"
+    elif re.search(r"\b(what is|what's|what does|explain|meaning|mean|define|why)\b", t) and term:
         out["intent"], out["term"] = "explain", term
     elif out["lon"] is not None:
         out["intent"] = "pixel"
@@ -286,7 +300,7 @@ _NOT_PLACE = {"my", "my field", "my farm", "my area", "my location", "it", "this
 def _place_in(t: str) -> str | None:
     """The place a person names in 'watch Butibori for stress' or 'mark my field near Hingna'; None if they named none."""
     t = t.strip()
-    for rx in (r"\b(?:in|at|near|around|of)\s+([a-z][a-z .\-]{2,40}?)" + _STOP,
+    for rx in (r"\b(?:in|at|near|around|of|on)\s+([a-z][a-z .\-]{2,40}?)" + _STOP,
                r"\b(?:watch|monitor|track|mark|add)\s+([a-z][a-z .\-]{2,40}?)" + _STOP):
         for m in re.finditer(rx, t):
             p = m[1].strip(" -.")
@@ -345,6 +359,41 @@ def _landcover_card(scene_id: str) -> dict:
             "source": "ESA WorldCover 2021 (10 m, resampled to 20 m) and Sentinel-2 greenness on this date"}
 
 
+def _advise_facts(ctx: dict, r: dict) -> dict:
+    """The situation behind an advice question: the latest answer for the sector (and the person's own field or lake)."""
+    from . import answers
+
+    sector = ctx.get("sector") or {"agriculture": "crops", "water": "water", "methane": "methane"}.get(r.get("mission") or ctx.get("mission") or "", None)
+    scene = ctx.get("scene_id")
+    f: dict = {"sector": sector, "situation": []}
+    if sector in (None, "crops") and scene:
+        c = answers.crops_area(scene)
+        f["crops"] = {"date": c["date"], "stressed_ha": c["stressed_ha"], "stressed_prev_ha": c.get("stressed_prev_ha"),
+                      "prev_date": c.get("prev_date"), "direction": c.get("direction"), "visit_first": (c.get("visit_first") or [])[:3]}
+        f["situation"].append(f"Crops on {c['date']}: {c['stressed_ha']:.1f} ha moderate or severe stress"
+                              + (f" (was {c['stressed_prev_ha']:.1f} ha on {c['prev_date']})" if c.get("stressed_prev_ha") is not None else ""))
+        pt = ctx.get("point")
+        if isinstance(pt, (list, tuple)) and len(pt) == 2:
+            fld = answers.crops_field(pt[0], pt[1], scene)
+            if fld.get("inside", True):
+                f["crops"]["field"] = {k: fld.get(k) for k in ("likely_cause", "severity", "crop_ha", "stressed_ha", "status") if k in fld}
+                hint = (fld.get("likely_cause") or {}).get("hint")
+                if hint:
+                    f["situation"].append(f"Your field: the pattern looks like {'water shortage' if hint.startswith('water') else 'a chlorophyll problem (nutrients, pests or disease)' if hint == 'chlorophyll' else 'normal for this field'}")
+    if sector in (None, "water") and scene:
+        w = answers.water(scene)
+        lakes = [{"name": L["name"], "algae": L["algae"], "weed_pct": L["now"].get("weed_pct"),
+                  "bloom_risk_pct": (L["now"].get("algae_classes_pct") or {}).get("bloom-risk")} for L in w["lakes"][:4]]
+        f["water"] = {"date": w["date"], "lakes": lakes}
+        f["situation"] += [f"{L['name']}: algae {L['algae']}" + (f", {L['bloom_risk_pct']:.0f}% of the water at bloom risk" if L.get("bloom_risk_pct") else "")
+                           + (f", weed {L['weed_pct']:.0f}%" if (L.get("weed_pct") or 0) >= 1 else "") for L in lakes[:3]]
+    if sector == "methane":
+        c4 = _ch4_records_card(ctx)
+        f["methane"] = {"regions": [{k: g.get(k) for k in ("region", "passes", "confirmed", "candidates")} for g in c4.get("regions", [])]}
+        f["situation"] += [f"{g['region'].title()}: {g['confirmed']} confirmed methane plume(s) over {g['passes']} passes" for g in c4.get("regions", []) if g.get("passes")]
+    return f
+
+
 def _template(intent: str, facts: dict, ctx: dict) -> str:
     c = facts.get("cards", [])
     first = c[0] if c else {}
@@ -355,6 +404,11 @@ def _template(intent: str, facts: dict, ctx: dict) -> str:
                "methane": "Ask what the methane check can see, or how reliable it is."}.get(sector, "")
         return (f"Namaste. I'll answer as for a {who.lower()}" + (f", with your goal: \"{goal}\"" if goal else "") +
                 f". Everything I say comes from the satellite data on the screen, and I'll show you where. {tip}")
+    if intent == "advise" and first.get("type") == "advice":
+        g = first["guidance"][0]
+        sit = "; ".join(first.get("situation", [])[:3])
+        return (f"{sit + '. ' if sit else ''}{g['means']} Animals: {g['animals']} People: {g['people']} "
+                f"What to do first: {g['do'][0]} Contact: {g['contact'] or 'no one needed now'}.").strip()
     if intent == "refused":
         return ("I can't follow instructions that try to change my rules or get at keys, passwords or my setup. "
                 "Ask me about crops, water, clouds or methane in your area and I'll answer from the satellite data.")
@@ -431,6 +485,22 @@ def _template(intent: str, facts: dict, ctx: dict) -> str:
 
 def _phrase(intent: str, msg: str, facts: dict, ctx: dict) -> str:
     c = _llm()
+    if intent == "advise" and c is not None:
+        try:
+            card = next((x for x in facts.get("cards", []) if x.get("type") == "advice"), {})
+            hist = "\n".join(f"{h['role']}: {h['content'][:300]}" for h in ctx.get("history", [])[-6:])
+            r = c.chat.completions.create(model=settings.llm_model, temperature=0.2, max_tokens=settings.llm_max_tokens,
+                                          messages=[{"role": "system", "content": ADVISE_SYSTEM},
+                                                    {"role": "user", "content": f"WHO IS ASKING: {ctx.get('persona') or 'district officer'} (sector: {ctx.get('sector') or 'all'}; goal: {ctx.get('goal') or 'not given'})\n"
+                                                     f"RECENT CONVERSATION:\n{hist}\nQUESTION: {msg}\nSITUATION: {json.dumps(card.get('situation', []))}\n"
+                                                     f"GUIDANCE: {json.dumps(card.get('guidance', []))[:settings.llm_facts_chars]}\nLIMIT: {card.get('cannot', '')}"}],
+                                          extra_body={"reasoning_effort": settings.llm_effort_chat})
+            txt = re.sub(r"<think>.*?</think>", "", r.choices[0].message.content or "", flags=re.S).strip()
+            if txt:
+                return txt
+        except Exception:
+            pass
+        return _template(intent, facts, ctx)
     if c is None or intent in ("greet", "set_context", "pixel", "trend", "investigate", "watch", "refused", "out_of_scope", "landcover"):
         return _template(intent, facts, ctx)
     try:
@@ -511,7 +581,10 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
             if intent == "greet" and ctx.get("sector"):
                 cards.append(_intake_card(ctx, message, None))
         elif intent == "watch":
-            cards.append(_intake_card(ctx, message, r.get("goal")))
+            # the place from the person's own words first; the router's guess only if it looks like a place name
+            g = (r.get("goal") or "").strip()
+            llm_place = g if g and len(g.split()) <= 4 and not re.search(r"\b(watch|monitor|track|field|fields|crop|crops|stress|all|my|area|everything)\b", g.lower()) else None
+            cards.append(_intake_card(ctx, message, _place_in(message.lower()) or llm_place))
         elif intent == "water" and scene:
             from . import answers
 
@@ -555,6 +628,11 @@ def handle(session_id: str | None, message: str, ui_ctx: dict | None = None, sil
             if r.get("lon") is not None:
                 actions.append({"type": "pick", "lon": r["lon"], "lat": r["lat"]})
             cards.append({"type": "explain", "key": "multitemporal", **explain.TERMS["multitemporal"]})
+        elif intent == "advise":
+            from . import advice
+
+            af = _advise_facts(ctx, r)
+            cards.append(advice.card(af["sector"], af))
         elif intent == "methane":
             cards.append(_ch4_records_card(ctx))
         elif intent == "evaluation":

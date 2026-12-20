@@ -22,7 +22,14 @@ type Props = {
   onTask: (id: string) => void
   /** the person answered the "where and what to watch" form */
   onIntake?: (x: { method?: Method; monitor: string[]; place?: string }) => void
+  /** the yellow box waiting to be watched, as [width km, height km], or null */
+  pendingPlace?: string[] | null
+  /** confirm the yellow box; false when there is none */
+  onConfirmPlace?: () => boolean
 }
+
+// "ok", "yes", "added", "go ahead", "haan": the person agrees to watch the marked place
+const CONFIRM = /^\s*(ok|okay|yes|yep|yeah|sure|added|add( it)?|confirm(ed)?|go( ahead)?|start( it)?|do it|watch( it| this( place)?)?|haan|ha|hoy|chalo|theek hai)\s*[.!]*\s*$/i
 
 const STORE = "spectra.analyst.box"
 
@@ -78,7 +85,7 @@ function SmallCard({ c, onFly }: { c: ChatCard; onFly: (lon: number, lat: number
  * The analyst floats above every screen of a session: drag it by its bar, resize it from the corner, fold it to a pill.
  * Investigations it starts run as background tasks, so the person keeps working while they run.
  */
-export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, onFly, onOpenBrief, onTask, onIntake }: Props) {
+export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, onFly, onOpenBrief, onTask, onIntake, pendingPlace, onConfirmPlace }: Props) {
   const [open, setOpen] = React.useState(true)
   const [box, setBox] = React.useState(() => {
     try { return JSON.parse(localStorage.getItem(STORE) ?? "") as { x: number; y: number; w: number; h: number } } catch { /* first time */ }
@@ -125,8 +132,17 @@ export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, 
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up)
   }
 
+  function confirmPlace(userText?: string) {
+    if (!onConfirmPlace?.()) return false
+    setMsgs((m) => [...m, ...(userText ? [{ role: "user" as const, text: userText }] : []),
+      { role: "agent" as const, text: `Started: downloading the satellite passes for the yellow box (${pendingPlace?.[0]} × ${pendingPlace?.[1]} km) in the background. It turns blue on the map when ready; you can keep working.` }])
+    setInput("")
+    return true
+  }
+
   async function send(text: string, silent = false) {
     if (!text.trim() || busy) return
+    if (!silent && pendingPlace && CONFIRM.test(text) && confirmPlace(text)) return
     setBusy(true)
     if (!silent) setMsgs((m) => [...m, { role: "user", text }])
     setInput("")
@@ -180,6 +196,12 @@ export function FloatingAnalyst({ sessionId, context, asks, onActions, onScene, 
         ))}
         {busy ? <span className="text-[12px] text-ink-3">Working on it…</span> : null}
       </div>
+      {pendingPlace ? (
+        <div className="mx-3 mb-2 flex items-center gap-2 rounded-2xl bg-[#FFF8E1] px-3 py-2 text-[12.5px]">
+          <span className="flex-1">Yellow box ready: {pendingPlace[0]} × {pendingPlace[1]} km. Watch it?</span>
+          <button onClick={() => confirmPlace()} className="h-8 shrink-0 rounded-full bg-foreground px-3 text-[12.5px] text-background">Watch this place</button>
+        </div>
+      ) : null}
       <div className="flex gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
         {asks.map((s) => <button key={s} onClick={() => send(s)} className="h-7 shrink-0 rounded-full bg-(--soft) px-3 text-[12px] text-ink-2 hover:text-foreground">{s}</button>)}
       </div>

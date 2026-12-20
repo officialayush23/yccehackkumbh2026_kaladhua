@@ -38,6 +38,18 @@ class Settings(BaseSettings):
     )
     supabase_url: str | None = None
 
+    # continuous monitoring and email alerts (any SMTP server; a Gmail account works with an app password)
+    monitor_enabled: bool = True
+    monitor_interval_h: float = 6.0
+    monitor_max_new: int = 2
+    alert_crop_min_ha: float = 5.0
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = Field(None, validation_alias=AliasChoices("SMTP_USERNAME", "SMTP_USER"))
+    smtp_password: str | None = None
+    alert_email_to: str | None = Field(None, validation_alias=AliasChoices("ALERT_EMAIL_TO", "SMTP_TO_EMAIL"))  # default: the from address
+    alert_email_from: str | None = Field(None, validation_alias=AliasChoices("SMTP_FROM_EMAIL", "ALERT_EMAIL_FROM"))
+
     # memory guard rails for 6 GB laptops
     max_cached_scenes: int = 3
     ingest_row_block: int = 64

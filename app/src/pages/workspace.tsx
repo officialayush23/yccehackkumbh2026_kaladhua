@@ -74,6 +74,27 @@ export function CardView({ c, onScene, onFly, onOpenBrief }: { c: ChatCard; onSc
       </div>
     )
   }
+  if (c.type === "advice") {
+    return (
+      <div className="flex flex-col gap-3 rounded-2xl bg-(--soft) p-3">
+        <span className="text-[11.5px] font-medium text-ink-3 uppercase">What it means and what to do</span>
+        {c.situation.length ? <ul className="list-disc pl-4 text-[12.5px] text-ink-2">{c.situation.map((x) => <li key={x}>{x}</li>)}</ul> : null}
+        {c.guidance.map((g) => (
+          <div key={g.key} className="flex flex-col gap-1.5 text-[12.5px] leading-snug">
+            <span className="font-medium">{g.means}</span>
+            {g.causes ? <span className="text-ink-2"><b className="font-medium text-ink">Likely causes:</b> {g.causes}</span> : null}
+            <span className="text-ink-2"><b className="font-medium text-ink">Crops:</b> {g.crops}</span>
+            <span className="text-ink-2"><b className="font-medium text-ink">Animals:</b> {g.animals}</span>
+            <span className="text-ink-2"><b className="font-medium text-ink">People:</b> {g.people}</span>
+            <span className="font-medium">What to do</span>
+            <ol className="list-decimal pl-4 text-ink-2">{g.do.map((d) => <li key={d}>{d}</li>)}</ol>
+            {g.contact ? <span className="text-ink-2"><b className="font-medium text-ink">Contact:</b> {g.contact}</span> : null}
+          </div>
+        ))}
+        <span className="text-[11.5px] text-ink-3">{c.cannot}</span>
+      </div>
+    )
+  }
   if (c.type === "explain") {
     return (
       <div className="flex flex-col gap-1.5 rounded-2xl bg-(--soft) p-3 text-[12.5px]">

@@ -65,8 +65,8 @@ def download_area(bbox, date_start, date_end, name: str = "Investigation area", 
 
     x0, y0, x1, y1 = bbox
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    hx = min(max((x1 - x0) / 2, 0.01), areas_api.MAX_SIDE_DEG / 2)
-    hy = min(max((y1 - y0) / 2, 0.01), areas_api.MAX_SIDE_DEG / 2)
+    hx = min(max((x1 - x0) / 2, 0.005), areas_api.MAX_SIDE_DEG / 2)
+    hy = min(max((y1 - y0) / 2, 0.005), areas_api.MAX_SIDE_DEG / 2)
     b = [round(cx - hx, 4), round(cy - hy, 4), round(cx + hx, 4), round(cy + hy, 4)]
     req = ingest_api.IngestIn(source="sentinel2", bbox=b, start=str(date_start)[:10], end=str(date_end)[:10], n=passes, max_cloud=30)
     job = ingest_api.start(req)

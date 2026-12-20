@@ -48,6 +48,8 @@ def _prebuild():
         print(f"metrics summary unavailable: {e}", flush=True)
     threading.Thread(target=prebuild_all, daemon=True, name="prebuild-layers").start()
     threading.Thread(target=areas.prewarm_basemap, daemon=True, name="prewarm-basemap").start()
+    from .. import monitor
+    monitor.start()
 
 
 app.include_router(spectra.router)

@@ -16,7 +16,7 @@ import { api, type Area, type Brief, type ChatAction, type ChatResponse, type Cr
 import { useScenes } from "@/lib/scenes"
 import { SECTORS, persona as findPersona, type Persona, type SectorId } from "@/lib/sectors"
 import { getSession, renameSession, saveState, type SessionRow } from "@/lib/sessions"
-import { listWatch, squareAround, type WatchItem } from "@/lib/watch"
+import { bboxKm, listWatch, squareAround, type WatchItem } from "@/lib/watch"
 import { Inspector } from "@/pages/workspace"
 
 const SEV_COLOR = { healthy: "#2E7D32", watch: "#FDD835", moderate: "#F57C00", severe: "#C62828" } as const
@@ -355,6 +355,7 @@ export function SessionPage() {
   const [areaId, setAreaId] = React.useState<string>()
   const [picker, setPicker] = React.useState<{ method?: Method; monitor?: string[]; place?: string; n?: number }>()
   const pickerRef = React.useRef<HTMLDivElement>(null)
+  const confirmPlace = React.useRef<(() => boolean) | null>(null)
   React.useEffect(() => { if (picker) setTimeout(() => pickerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50) }, [picker])
   const [proposal, setProposal] = React.useState<number[]>()
   const [drawing, setDrawing] = React.useState(false)
@@ -550,7 +551,7 @@ export function SessionPage() {
             ) : null}
           </div>
           {picker && row ? (
-            <div ref={pickerRef} className="scroll-mt-2"><AreaPicker key={JSON.stringify(picker)} sector={row.sector} sessionId={row.id} initial={picker} proposal={proposal} setProposal={setProposal} drawing={drawing} setDrawing={setDrawing} existing={myAreas.filter((x) => !x.pending)}
+            <div ref={pickerRef} className="scroll-mt-2"><AreaPicker key={JSON.stringify(picker)} sector={row.sector} sessionId={row.id} initial={picker} small={!!p.pointScale} confirmRef={confirmPlace} proposal={proposal} setProposal={setProposal} drawing={drawing} setDrawing={setDrawing} existing={myAreas.filter((x) => !x.pending)}
               onAdded={(id) => { setPicker(undefined); setAreaId(id); loadAreas() }} onClose={() => setPicker(undefined)} /></div>
           ) : null}
           {loading && !crops && !water && !methane ? <Card title="Reading the satellite data…"><span className="text-[13px] text-ink-3">First answers on a new date take a few seconds.</span></Card> : null}
@@ -613,6 +614,8 @@ export function SessionPage() {
 
       <FloatingAnalyst
         sessionId={row.id}
+        pendingPlace={picker && proposal ? bboxKm(proposal) : null}
+        onConfirmPlace={() => confirmPlace.current?.() ?? false}
         context={{ scene_id: scene?.scene_id, sector: row.sector, persona: p.label, goal: row.goal, point }}
         asks={p.asks}
         onActions={onActions}

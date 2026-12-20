@@ -45,6 +45,8 @@ export type Brief = {
 }
 export type Term = { key: string; name: string; group: string; short: string; formula: string; measures: string; practical: string; pitfalls: string }
 export type ChatCard =
+  | { type: "advice"; sector: string | null; situation: string[]; cannot: string
+      guidance: { key: string; means: string; causes: string; crops: string; animals: string; people: string; do: string[]; contact: string }[] }
   | ({ type: "brief" } & Brief)
   | ({ type: "explain" } & Term)
   | { type: "context"; area: string | null; bbox: number[] | null; date: string | null; scene_id: string | null; mission: string | null; goal: string | null; dates_available: string[]; emit_scenes: string[] }
@@ -107,6 +109,9 @@ export type References = { wavelengths: number[]; references: Record<string, { v
 
 /** Methane records: read as written by the engine, never recomputed here. */
 export type Bounds = [number, number, number, number] // west, south, east, north
+export type MonitorStatus = { enabled: boolean; interval_h: number; running: boolean; last_run: number | null; next_run: number | null; last_error: string | null
+  email: { configured: boolean; to: string | null }; areas: { area: string; latest: string | null; status: string; message?: string }[]; alerts: number }
+export type MonitorAlert = { id: string; kind: string; title: string; detail: string; area: string; date: string; prev_date: string | null; email?: string; created: number; lon?: number; lat?: number }
 export type Ch4Region = { region: string; scenes: number; records: number; confirmed: number; bounds: Bounds | null }
 export type Ch4Scene = {
   granule: string; date_utc: string; bounds: Bounds; shape: number[]; valid_share: number
@@ -183,6 +188,10 @@ export const api = {
   addArea: (body: { name: string; bbox: number[]; dates?: number; days?: number }) =>
     j<{ id: string; job: string; bbox: number[]; name: string; status: string }>("/api/areas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   basemap: () => j<{ tiles: string; source: string; district_bbox: number[]; minzoom: number }>("/api/context/basemap"),
+  monitor: () => j<MonitorStatus>("/api/monitor"),
+  monitorAlerts: () => j<MonitorAlert[]>("/api/monitor/alerts"),
+  monitorRun: () => j<{ started: boolean }>("/api/monitor/run", { method: "POST" }),
+  monitorTestEmail: () => j<{ result: string }>("/api/monitor/test-email", { method: "POST" }),
   ch4Regions: () => j<Ch4Region[]>("/api/ch4/regions"),
   ch4Benchmark: () => j<Record<string, any>>("/api/ch4/benchmark"),
   ch4Scenes: (region: string) => j<Ch4Scenes>(`/api/ch4/${encodeURIComponent(region)}/scenes`),
